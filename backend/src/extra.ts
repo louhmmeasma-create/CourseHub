@@ -11,6 +11,18 @@ const owns = async (res: Response, courseId: number) => {
   if (!c || (role !== 'ADMIN' && c.i !== id)) throw new Error('Accès refusé');
 };
 
+async function getCertRules() {
+  const [rules] = await db.query<any>(
+    `SELECT min_lesson_pct "minLessonPct", min_avg_grade "minAvgGrade", require_instructor_validation "requireValidation"
+     FROM certificate_rules WHERE id=1`
+  );
+  return {
+    minLessonPct: Number(rules?.minLessonPct ?? 100),
+    minAvgGrade: Number(rules?.minAvgGrade ?? 10),
+    requireValidation: Number(rules?.requireValidation ?? 1) === 1,
+  };
+}
+
 export function extra(auth: Guard) {
   const r = express.Router(), staff = auth('ADMIN', 'INSTRUCTOR');
 
@@ -109,6 +121,19 @@ export function extra(auth: Guard) {
 
   r.get('/accounts', auth('ADMIN'), h(async (_q, res) => res.json(await db.query(
     `SELECT id "id", name "name", email "email", role "role" FROM users WHERE status='APPROVED' ORDER BY role, name`))));
+  r.put('/accounts/:id/role', auth('ADMIN'), h(async (q, res) => {
+    const id = Number(q.params.id);
+    const { role } = z.object({ role: z.enum(['ADMIN', 'INSTRUCTOR', 'STUDENT']) }).parse(q.body);
+    if (id === res.locals.user.id) throw new Error('Impossible de modifier votre propre rôle');
+    const [u] = await db.query<any>('SELECT role "role" FROM users WHERE id=:id', { id });
+    if (!u) throw new Error('Compte introuvable');
+    if (u.role === 'INSTRUCTOR' && role === 'STUDENT') {
+      const [n] = await db.query<any>('SELECT COUNT(*) "n" FROM courses WHERE instructor_id=:id', { id });
+      if (n.n) throw new Error('Ce formateur possède encore des cours');
+    }
+    await db.query('UPDATE users SET role=:role WHERE id=:id', { role, id });
+    res.json({ ok: true });
+  }));
   r.delete('/accounts/:id', auth('ADMIN'), h(async (q, res) => {
     const id = Number(q.params.id);
     const [u] = await db.query<any>('SELECT role "role" FROM users WHERE id=:id', { id });
@@ -124,9 +149,137 @@ export function extra(auth: Guard) {
     res.json({ ok: true });
   }));
 
-  r.get('/students', auth('ADMIN'), h(async (_q, res) => res.json(await db.query(
-    `SELECT u.id "id", u.name "name", u.email "email", (SELECT COUNT(*) FROM registrations g WHERE g.student_id=u.id) "courses"
-     FROM users u WHERE u.role='STUDENT' AND u.status='APPROVED' ORDER BY u.name`))));
+  r.get('/instructors', auth('ADMIN'), h(async (_q, res) => res.json(await db.query(
+    `SELECT u.id "id", u.name "name", u.email "email", (SELECT COUNT(*) FROM courses c WHERE c.instructor_id=u.id) "courses"
+     FROM users u WHERE u.role='INSTRUCTOR' AND u.status='APPROVED' ORDER BY u.name`))));
+
+  r.get('/students', staff, h(async (_q, res) => {
+    const { id: me, role } = res.locals.user;
+    if (role === 'ADMIN') {
+      return res.json(await db.query(
+        `SELECT u.id "id", u.name "name", u.email "email", (SELECT COUNT(*) FROM registrations g WHERE g.student_id=u.id) "courses"
+         FROM users u WHERE u.role='STUDENT' AND u.status='APPROVED' ORDER BY u.name`
+      ));
+    }
+    res.json(await db.query(
+      `SELECT u.id "id", u.name "name", u.email "email", c.title "course", g.status "regStatus", g.id "regId",
+              (SELECT COUNT(*) FROM registrations g2 JOIN courses c2 ON c2.id=g2.course_id WHERE g2.student_id=u.id AND c2.instructor_id=:me) "courses"
+       FROM users u
+       JOIN registrations g ON g.student_id=u.id
+       JOIN courses c ON c.id=g.course_id
+       WHERE u.role='STUDENT' AND u.status='APPROVED' AND c.instructor_id=:me AND g.status IN('PENDING','CONFIRMED','COMPLETED')
+       ORDER BY u.name, c.title`,
+      { me }
+    ));
+  }));
+
+  // Certificats & règles de délivrance
+  r.get('/certificates/rules', auth(), h(async (_q, res) => res.json(await getCertRules())));
+  r.put('/certificates/rules', auth('ADMIN'), h(async (q, res) => {
+    const b = z.object({
+      minLessonPct: z.coerce.number().int().min(0).max(100),
+      minAvgGrade: z.coerce.number().min(0).max(20),
+      requireValidation: z.boolean(),
+    }).parse(q.body);
+    await db.query(
+      `UPDATE certificate_rules SET min_lesson_pct=:minLessonPct, min_avg_grade=:minAvgGrade, require_instructor_validation=:req WHERE id=1`,
+      { minLessonPct: b.minLessonPct, minAvgGrade: b.minAvgGrade, req: b.requireValidation ? 1 : 0 }
+    );
+    res.json({ ok: true });
+  }));
+
+  r.get('/certificates', auth(), h(async (_q, res) => {
+    const { id: me, role } = res.locals.user;
+    const rules = await getCertRules();
+    const where = role === 'STUDENT'
+      ? "WHERE r.student_id=:me AND r.status IN('CONFIRMED','COMPLETED')"
+      : role === 'INSTRUCTOR'
+        ? "WHERE c.instructor_id=:me AND r.status IN('CONFIRMED','COMPLETED')"
+        : "WHERE r.status IN('CONFIRMED','COMPLETED')";
+    const binds = role === 'ADMIN' ? {} : { me };
+    const rows = await db.query<any>(
+      `SELECT r.id "regId", r.status "regStatus",
+              u.id "studentId", u.name "student", u.email "studentEmail",
+              c.id "courseId", c.title "course",
+              inst.id "instructorId", inst.name "instructor",
+              (SELECT COUNT(*) FROM lessons l WHERE l.course_id=c.id) "lessonTotal",
+              (SELECT COUNT(*) FROM lesson_progress lp WHERE lp.registration_id=r.id) "lessonDone",
+              (SELECT COUNT(*) FROM assignments a WHERE a.course_id=c.id) "totalAssignments",
+              (SELECT COUNT(s.grade) FROM submissions s JOIN assignments a ON a.id=s.assignment_id WHERE a.course_id=c.id AND s.student_id=u.id) "gradedCount",
+              (SELECT ROUND(AVG(s.grade), 2) FROM submissions s JOIN assignments a ON a.id=s.assignment_id WHERE a.course_id=c.id AND s.student_id=u.id AND s.grade IS NOT NULL) "avgGrade",
+              cert.id "certId", cert.cert_number "certNumber", TO_CHAR(cert.issued_at,'DD/MM/YYYY') "issuedAt", cert.status "certStatus"
+       FROM registrations r
+       JOIN courses c ON c.id=r.course_id
+       JOIN users u ON u.id=r.student_id
+       JOIN users inst ON inst.id=c.instructor_id
+       LEFT JOIN certificates cert ON cert.registration_id=r.id
+       ${where}
+       ORDER BY r.id DESC`,
+      binds
+    );
+
+    res.json(rows.map(row => {
+      const lessonPct = row.lessonTotal > 0
+        ? Math.round((100 * row.lessonDone) / row.lessonTotal)
+        : (row.regStatus === 'COMPLETED' ? 100 : 0);
+      const meetsLessons = row.lessonTotal > 0 ? lessonPct >= rules.minLessonPct : row.regStatus === 'COMPLETED';
+      const meetsGrades = row.totalAssignments === 0 || (row.gradedCount > 0 && Number(row.avgGrade) >= rules.minAvgGrade);
+      const eligible = meetsLessons && meetsGrades;
+      return {
+        ...row,
+        lessonPct,
+        eligible,
+      };
+    }));
+  }));
+
+  r.post('/certificates/:regId/validate', staff, h(async (q, res) => {
+    const regId = Number(q.params.regId);
+    const { id: me } = res.locals.user;
+    const [rRow] = await db.query<any>(
+      `SELECT r.id "regId", r.student_id "studentId", r.course_id "courseId", r.status "regStatus", c.title "course",
+              (SELECT COUNT(*) FROM lessons l WHERE l.course_id=c.id) "lessonTotal",
+              (SELECT COUNT(*) FROM lesson_progress lp WHERE lp.registration_id=r.id) "lessonDone",
+              (SELECT COUNT(*) FROM assignments a WHERE a.course_id=c.id) "totalAssignments",
+              (SELECT COUNT(s.grade) FROM submissions s JOIN assignments a ON a.id=s.assignment_id WHERE a.course_id=c.id AND s.student_id=r.student_id) "gradedCount",
+              (SELECT ROUND(AVG(s.grade), 2) FROM submissions s JOIN assignments a ON a.id=s.assignment_id WHERE a.course_id=c.id AND s.student_id=r.student_id AND s.grade IS NOT NULL) "avgGrade"
+       FROM registrations r JOIN courses c ON c.id=r.course_id WHERE r.id=:regId`,
+      { regId }
+    );
+    if (!rRow) throw new Error('Inscription introuvable');
+    await owns(res, rRow.courseId);
+    if (!['CONFIRMED', 'COMPLETED'].includes(rRow.regStatus)) throw new Error('Inscription non active');
+
+    const rules = await getCertRules();
+    const lessonPct = rRow.lessonTotal > 0
+      ? Math.round((100 * rRow.lessonDone) / rRow.lessonTotal)
+      : (rRow.regStatus === 'COMPLETED' ? 100 : 0);
+    const meetsLessons = rRow.lessonTotal > 0 ? lessonPct >= rules.minLessonPct : rRow.regStatus === 'COMPLETED';
+    const meetsGrades = rRow.totalAssignments === 0 || (rRow.gradedCount > 0 && Number(rRow.avgGrade) >= rules.minAvgGrade);
+    if (!meetsLessons || !meetsGrades) throw new Error('Conditions de réussite non satisfaites');
+
+    const certNumber = `AZL-${String(regId).padStart(6, '0')}`;
+    await db.tx(async c => {
+      await c.execute(
+        `MERGE INTO certificates cert USING dual ON (cert.registration_id=:regId)
+         WHEN MATCHED THEN UPDATE SET status='ISSUED', issued_by=:me, issued_at=SYSDATE
+         WHEN NOT MATCHED THEN INSERT(registration_id,cert_number,issued_by,status) VALUES(:regId,:certNumber,:me,'ISSUED')`,
+        { regId, certNumber, me }
+      );
+      if (rRow.regStatus === 'CONFIRMED') {
+        await c.execute(`UPDATE registrations SET status='COMPLETED' WHERE id=:regId`, { regId });
+      }
+    });
+    await bus.publish({ userId: rRow.studentId, message: `Certificat validé et disponible : ${rRow.course}` });
+    res.json({ ok: true });
+  }));
+
+  r.put('/certificates/:id/status', auth('ADMIN'), h(async (q, res) => {
+    const id = Number(q.params.id);
+    const { status } = z.object({ status: z.enum(['ISSUED', 'REVOKED']) }).parse(q.body);
+    await db.query('UPDATE certificates SET status=:status WHERE id=:id', { status, id });
+    res.json({ ok: true });
+  }));
 
   r.put('/me', auth(), h(async (q, res) => {
     const b = z.object({ name: z.string().trim().min(2).max(80) }).parse(q.body);

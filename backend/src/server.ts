@@ -71,10 +71,20 @@ app.delete('/api/users/:id', auth('ADMIN'), h(async (req, res) => {
 app.use('/api/auth', passwordRoutes);
 app.use('/api', extra(auth));
 
-app.get('/api/courses', auth(), h(async (_q, res) => res.json(await db.query(
-  `SELECT v.id "id", title "title", type "type", v.status "status", instructor "instructor", v.instructor_id "instructorId", v.capacity "capacity", seats "seats", features "features",
-   r.id "regId", r.status "regStatus" FROM v_courses v LEFT JOIN registrations r ON r.course_id=v.id AND r.student_id=:studentId ORDER BY v.id`,
-  { studentId: res.locals.user.id }))));
+app.get('/api/courses', auth(), h(async (_q, res) => {
+  const { id, role } = res.locals.user;
+  const filter = role === 'INSTRUCTOR'
+    ? 'WHERE v.instructor_id=:me'
+    : role === 'STUDENT'
+      ? "WHERE (v.status='PUBLISHED' OR r.id IS NOT NULL)"
+      : '';
+  const binds = role === 'INSTRUCTOR' ? { studentId: id, me: id } : { studentId: id };
+  res.json(await db.query(
+    `SELECT v.id "id", title "title", type "type", v.status "status", instructor "instructor", v.instructor_id "instructorId", v.capacity "capacity", seats "seats", features "features",
+     r.id "regId", r.status "regStatus" FROM v_courses v LEFT JOIN registrations r ON r.course_id=v.id AND r.student_id=:studentId ${filter} ORDER BY v.id`,
+    binds
+  ));
+}));
 
 app.post('/api/courses', staff, h(async (req, res) => {
   const b = z.object({ title: z.string().min(3).max(120), type: z.enum(['ONLINE', 'INPERSON', 'HYBRID']), capacity: z.number().int().positive(),
@@ -122,11 +132,24 @@ app.put('/api/registrations/:id/:action', auth(), h(async (req, res) => {
 }));
 
 async function tree(regId: number, me: { id: number; role: string }) {
-  const [r] = await db.query<any>('SELECT r.student_id "studentId", r.status "status", c.title "course", u.name "student" FROM registrations r JOIN courses c ON c.id=r.course_id JOIN users u ON u.id=r.student_id WHERE r.id=:regId', { regId });
-  if (!r || (me.role !== 'ADMIN' && r.studentId !== me.id)) throw new Error('Accès refusé');
-  const rows = await db.query<any>(`SELECT l.id "id", l.title "title", l.module_name "module", p.lesson_id "done"
-    FROM registrations r JOIN lessons l ON l.course_id=r.course_id LEFT JOIN lesson_progress p ON p.lesson_id=l.id AND p.registration_id=r.id
-    WHERE r.id=:regId ORDER BY l.id`, { regId });
+  const [r] = await db.query<any>(
+    `SELECT r.student_id "studentId", r.course_id "courseId", r.status "status", c.title "course", c.instructor_id "instructorId",
+            u.name "student", inst.name "instructor"
+     FROM registrations r
+     JOIN courses c ON c.id=r.course_id
+     JOIN users u ON u.id=r.student_id
+     JOIN users inst ON inst.id=c.instructor_id
+     WHERE r.id=:regId`,
+    { regId }
+  );
+  const allowed = r && (me.role === 'ADMIN' || (me.role === 'INSTRUCTOR' && r.instructorId === me.id) || r.studentId === me.id);
+  if (!allowed) throw new Error('Accès refusé');
+  const rows = await db.query<any>(
+    `SELECT l.id "id", l.title "title", l.module_name "module", p.lesson_id "done"
+     FROM registrations r JOIN lessons l ON l.course_id=r.course_id LEFT JOIN lesson_progress p ON p.lesson_id=l.id AND p.registration_id=r.id
+     WHERE r.id=:regId ORDER BY l.id`,
+    { regId }
+  );
   const root = new Group(r.course), modules = new Map<string, Group>();
   for (const x of rows) {
     if (!modules.has(x.module)) { const g = new Group(x.module); modules.set(x.module, g); root.add(g); }
@@ -150,7 +173,31 @@ app.put('/api/progress/:regId/lessons/:lessonId', auth('STUDENT'), h(async (req,
   const { root } = await tree(regId, res.locals.user);
   if (new LessonBased().compute(root) === 100) {
     await db.query('UPDATE registrations SET status=:status WHERE id=:regId', { status: stateOf('CONFIRMED').complete(), regId });
-    await bus.publish({ userId: r.studentId, message: `Certificat disponible : ${r.course}` });
+
+    const [rules] = await db.query<any>(
+      `SELECT min_lesson_pct "minLessonPct", min_avg_grade "minAvgGrade", require_instructor_validation "requireValidation"
+       FROM certificate_rules WHERE id=1`
+    );
+    const [grades] = await db.query<any>(
+      `SELECT COUNT(a.id) "totalAssignments", COUNT(s.grade) "gradedCount", AVG(s.grade) "avgGrade"
+       FROM assignments a LEFT JOIN submissions s ON s.assignment_id=a.id AND s.student_id=:studentId
+       WHERE a.course_id=:courseId`,
+      { courseId: r.courseId, studentId: r.studentId }
+    );
+    const meetsGrades = !grades?.totalAssignments || (grades.gradedCount > 0 && Number(grades.avgGrade) >= Number(rules?.minAvgGrade ?? 10));
+
+    if (rules && Number(rules.requireValidation) === 0 && meetsGrades) {
+      const certNumber = `AZL-${String(regId).padStart(6, '0')}`;
+      await db.query(
+        `MERGE INTO certificates c USING dual ON (c.registration_id=:regId)
+         WHEN NOT MATCHED THEN INSERT(registration_id,cert_number,issued_by,status) VALUES(:regId,:certNumber,:instructorId,'ISSUED')`,
+        { regId, certNumber, instructorId: r.instructorId }
+      );
+      await bus.publish({ userId: r.studentId, message: `Certificat disponible : ${r.course}` });
+    } else {
+      await bus.publish({ userId: r.studentId, message: `Formation terminée : certificat en attente de validation (${r.course})` });
+      await bus.publish({ userId: r.instructorId, message: `Certificat à valider : ${r.student} (${r.course})` });
+    }
   }
   res.json({ ok: true });
 }));
@@ -158,9 +205,16 @@ app.put('/api/progress/:regId/lessons/:lessonId', auth('STUDENT'), h(async (req,
 app.get('/api/certificates/:regId/download', auth(), h(async (req, res) => {
   const regId = Number(req.params.regId);
   const { r } = await tree(regId, res.locals.user);
-  if (r.status !== 'COMPLETED') throw new Error('Cours non terminé');
+  const [cert] = await db.query<any>(
+    `SELECT cert_number "certNumber", TO_CHAR(issued_at,'DD/MM/YYYY') "issuedDate", status "status"
+     FROM certificates WHERE registration_id=:regId`,
+    { regId }
+  );
+  if (!cert || cert.status !== 'ISSUED') throw new Error('Certificat non validé ou révoqué');
   const renderer = req.query.format === 'html' ? new HtmlRenderer() : new PdfRenderer();
-  res.type(renderer.mime).send(await new Certificate(renderer).export(`CH-${String(regId).padStart(6, '0')}`, r.student, r.course));
+  res.type(renderer.mime).send(
+    await new Certificate(renderer).export(cert.certNumber, r.student, r.course, r.instructor, cert.issuedDate)
+  );
 }));
 
 app.get('/api/notifications', auth(), h(async (_q, res) => res.json(await db.query(

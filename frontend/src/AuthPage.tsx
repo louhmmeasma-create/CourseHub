@@ -73,6 +73,8 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
             {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-600">{error}</div>}
             <form onSubmit={submit} className="animate-fade-up space-y-4 [animation-delay:150ms]">
               {reg && <label className="block space-y-1 text-sm font-medium">{t('Nom complet')}<input name="name" required minLength={2} maxLength={80} autoComplete="name" placeholder="Jean Dupont" className={input} /></label>}
+              {reg && <label className="block space-y-1 text-sm font-medium">{t('Je suis')}
+                <select name="role" defaultValue="STUDENT" className={input}><option value="STUDENT">{t('Étudiant')}</option><option value="INSTRUCTOR">{t('Formateur')}</option></select></label>}
               {!reset && <label className="block space-y-1 text-sm font-medium">{t('Email')}<input name="email" type="email" required autoComplete="email" placeholder="vous@exemple.com" className={input} /></label>}
               {!forgot && <label className="block space-y-1 text-sm font-medium">{t('Mot de passe')}
                 <span className="relative block">
