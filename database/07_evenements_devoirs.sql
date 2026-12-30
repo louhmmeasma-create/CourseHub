@@ -1,0 +1,7 @@
+-- A executer une seule fois, connexion coursehub (F5)
+CREATE TABLE events(id NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, title VARCHAR2(120) NOT NULL,
+ event_date DATE NOT NULL, place VARCHAR2(120));
+CREATE TABLE assignments(id NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, course_id NUMBER NOT NULL REFERENCES courses ON DELETE CASCADE,
+ title VARCHAR2(120) NOT NULL, instructions VARCHAR2(1000), kind VARCHAR2(6) DEFAULT 'TASK' NOT NULL CHECK(kind IN('TASK','TEST')), due_date DATE NOT NULL);
+CREATE TABLE submissions(assignment_id NUMBER REFERENCES assignments ON DELETE CASCADE, student_id NUMBER REFERENCES users,
+ answer VARCHAR2(2000) NOT NULL, grade NUMBER CHECK(grade BETWEEN 0 AND 20), feedback VARCHAR2(500), PRIMARY KEY(assignment_id,student_id));

@@ -13,3 +13,9 @@
   .card { @apply rounded-2xl border border-[#D9DCE4] bg-white p-4 dark:border-[#4A2945] dark:bg-[#241022]; }
   .btn { @apply cursor-pointer rounded-xl bg-[#3B1237] px-3 py-1.5 text-sm font-semibold text-white; }
 }
+@theme inline {
+  --color-1: #521B4A; --color-2: #8E6689; --color-3: #D8B56A; --color-4: #c98bb0; --color-5: #7c8fc4;
+  --animate-rainbow: rainbow 2s infinite linear;
+  @keyframes rainbow { 0% { background-position: 0%; } 100% { background-position: 200%; } }
+}
+:root { --color-1: #521B4A; --color-2: #8E6689; --color-3: #D8B56A; --color-4: #c98bb0; --color-5: #7c8fc4; }

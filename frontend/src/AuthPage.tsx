@@ -1,4 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { t, lang } from './i18n';
+import { RainbowButton } from '@/components/ui/rainbow-button';
+import { ScrollVelocityContainer, ScrollVelocityRow } from '@/components/ui/scroll-based-velocity';
 
 const CLIP_LOGIN = 'polygon(0 0, 100% 0, 100% 100%, 6% 100%)';
 const CLIP_REGISTER = 'polygon(0 0, 100% 0, 94% 100%, 0 100%)';
@@ -20,7 +23,7 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setError(''); setInfo('');
     const fields = new FormData(e.currentTarget);
-    if ((reg || reset) && fields.get('password') !== fields.get('confirm')) return setError('Les mots de passe ne correspondent pas');
+    if ((reg || reset) && fields.get('password') !== fields.get('confirm')) return setError(t('Les mots de passe ne correspondent pas'));
     setBusy(true);
     if (reset) fields.set('token', new URLSearchParams(location.search).get('token') ?? '');
     try {
@@ -32,11 +35,11 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
       if (reset) { go('/login'); return setInfo('Mot de passe modifié. Connectez-vous.'); }
       if (data.pending) { go('/login'); setInfo('Compte créé. Attendez la validation de l’administrateur avant de vous connecter.'); return; }
       history.replaceState(null, '', '/'); onAuth(data);
-    } catch (x: any) { setError(x.message); } finally { setBusy(false); }
+    } catch (x: any) { setError(t(x.message)); } finally { setBusy(false); }
   }
 
   return (
-    <div className="relative flex min-h-screen w-full bg-[#E3E8EF] text-[#3B1237] md:h-screen md:overflow-hidden">
+    <div dir="ltr" className="relative flex min-h-screen w-full bg-[#E3E8EF] text-[#3B1237] md:h-screen md:overflow-hidden">
       <div className={`absolute left-0 top-0 hidden h-full w-1/2 transition-[translate,clip-path] duration-[800ms] ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none md:block ${reg ? 'translate-x-full' : 'translate-x-0'}`}
         style={{ clipPath: reg ? CLIP_LOGIN : CLIP_REGISTER }}>
         <div className="relative h-full w-full overflow-hidden bg-[#1c0a1a]">
@@ -48,40 +51,43 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
             <line x1="100" y1="0" x2="94" y2="100" stroke="#D8B56A" strokeWidth="4" vectorEffect="non-scaling-stroke" className={`transition-opacity duration-700 ${reg ? 'opacity-0' : 'opacity-60'}`} />
           </svg>
           <div className="absolute bottom-12 left-16 right-16 text-white">
-            <p className="text-4xl font-bold tracking-tight">Azule</p><p className="mt-2 text-white/80">Apprenez, progressez, obtenez votre certificat.</p>
+            <p className="text-7xl font-bold tracking-widest drop-shadow-[0_0_20px_rgba(232,220,236,0.8)]">AZULE</p>
+            <ScrollVelocityContainer className="mt-3 text-2xl font-semibold text-white/85">
+              <ScrollVelocityRow baseVelocity={4} direction={1}><span className="px-3">Welcome To Azule • Learn • Progress • Succeed •</span></ScrollVelocityRow>
+              <ScrollVelocityRow baseVelocity={4} direction={-1}><span className="px-3">{t('Apprenez, progressez, obtenez votre certificat.')} •</span></ScrollVelocityRow>
+            </ScrollVelocityContainer>
           </div>
         </div>
       </div>
 
       <div className={`relative z-10 flex min-h-screen w-full flex-col transition-[translate] duration-[800ms] ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none md:h-screen md:w-1/2 md:overflow-y-auto ${reg ? 'md:translate-x-0' : 'md:translate-x-full'}`}>
         <div className="my-auto flex w-full justify-center px-6 py-8">
-          <div key={path} className="w-full max-w-[420px] space-y-5">
+          <div key={path} dir={lang() === 'ar' ? 'rtl' : 'ltr'} className="w-full max-w-[420px] space-y-5">
             <header className="animate-fade-up space-y-1.5">
               <img src="/azule-logo.png" alt="Azule" className="mx-auto h-24 w-auto drop-shadow-[0_0_14px_rgba(142,102,137,0.55)]" />
-              <h1 className="text-4xl font-bold tracking-tight">{reg ? 'Créer un compte' : forgot ? 'Mot de passe oublié' : reset ? 'Nouveau mot de passe' : 'Connexion'}</h1>
-              <p className="text-[15px] text-[#3B1237]/70">{reg ? 'Rejoignez la communauté.' : forgot ? 'Recevez un lien par e-mail.' : reset ? 'Au moins 8 caractères.' : 'Heureux de vous revoir.'}</p>
+              <h1 className="text-4xl font-bold tracking-tight">{t(reg ? 'Créer un compte' : forgot ? 'Mot de passe oublié' : reset ? 'Nouveau mot de passe' : 'Connexion')}</h1>
+              <p className="text-[15px] text-[#3B1237]/70">{t(reg ? 'Rejoignez la communauté.' : forgot ? 'Recevez un lien par e-mail.' : reset ? 'Au moins 8 caractères.' : 'Heureux de vous revoir.')}</p>
             </header>
             {info && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-center text-sm text-green-700">{info}</div>}
             {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-600">{error}</div>}
             <form onSubmit={submit} className="animate-fade-up space-y-4 [animation-delay:150ms]">
-              {reg && <label className="block space-y-1 text-sm font-medium">Nom complet<input name="name" required minLength={2} maxLength={80} autoComplete="name" placeholder="Jean Dupont" className={input} /></label>}
-              {!reset && <label className="block space-y-1 text-sm font-medium">Email<input name="email" type="email" required autoComplete="email" placeholder="vous@exemple.com" className={input} /></label>}
-              {!forgot && <label className="block space-y-1 text-sm font-medium">Mot de passe
+              {reg && <label className="block space-y-1 text-sm font-medium">{t('Nom complet')}<input name="name" required minLength={2} maxLength={80} autoComplete="name" placeholder="Jean Dupont" className={input} /></label>}
+              {!reset && <label className="block space-y-1 text-sm font-medium">{t('Email')}<input name="email" type="email" required autoComplete="email" placeholder="vous@exemple.com" className={input} /></label>}
+              {!forgot && <label className="block space-y-1 text-sm font-medium">{t('Mot de passe')}
                 <span className="relative block">
                   <input name="password" type={show ? 'text' : 'password'} required minLength={reg || reset ? 8 : 1} autoComplete={reg ? 'new-password' : 'current-password'} placeholder="••••••••" className={`${input} pr-24`} />
-                  <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#3B1237]/60">{show ? 'Masquer' : 'Afficher'}</button>
+                  <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#3B1237]/60">{t(show ? 'Masquer' : 'Afficher')}</button>
                 </span>
               </label>}
-              {!forgot && !reset && !reg && <button type="button" onClick={() => go('/forgot')} className="cursor-pointer text-sm underline">Mot de passe oublié ?</button>}
-              {(reg || reset) && <label className="block space-y-1 text-sm font-medium">Confirmer le mot de passe<input name="confirm" type={show ? 'text' : 'password'} required minLength={8} autoComplete="new-password" className={input} /></label>}
-              <button disabled={busy} className="group relative h-12 w-full cursor-pointer overflow-hidden rounded-xl bg-[#3B1237] font-semibold text-white shadow-md transition-all hover:bg-[#2A0A25] active:scale-[0.98] disabled:opacity-50">
-                <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-[#D8B56A]/30 to-transparent group-hover:animate-[shine_1.5s_infinite]" />
-                {busy ? 'Patientez…' : reg ? 'Créer un compte' : forgot ? 'Envoyer le lien' : reset ? 'Enregistrer' : 'Se connecter'}
-              </button>
+              {!forgot && !reset && !reg && <button type="button" onClick={() => go('/forgot')} className="cursor-pointer text-sm underline">{t('Mot de passe oublié ?')}</button>}
+              {(reg || reset) && <label className="block space-y-1 text-sm font-medium">{t('Confirmer le mot de passe')}<input name="confirm" type={show ? 'text' : 'password'} required minLength={8} autoComplete="new-password" className={input} /></label>}
+              <RainbowButton type="submit" disabled={busy} size="lg" className="h-12 w-full text-base">
+                {t(busy ? 'Patientez…' : reg ? 'Créer un compte' : forgot ? 'Envoyer le lien' : reset ? 'Enregistrer' : 'Se connecter')}
+              </RainbowButton>
             </form>
             <p className="animate-fade-up text-center text-[15px] text-[#3B1237]/70 [animation-delay:300ms]">
-              {forgot || reset ? '' : reg ? 'Déjà un compte ? ' : 'Pas encore de compte ? '}
-              <button type="button" onClick={() => go(reg || forgot || reset ? '/login' : '/register')} className="cursor-pointer font-semibold text-[#3B1237] hover:underline">{forgot || reset ? 'Retour à la connexion' : reg ? 'Se connecter' : 'S’inscrire'}</button>
+              {forgot || reset ? '' : t(reg ? 'Déjà un compte ?' : 'Pas encore de compte ?') + ' '}
+              <button type="button" onClick={() => go(reg || forgot || reset ? '/login' : '/register')} className="cursor-pointer font-semibold text-[#3B1237] hover:underline">{t(forgot || reset ? 'Retour à la connexion' : reg ? 'Se connecter' : 'S’inscrire')}</button>
             </p>
           </div>
         </div>

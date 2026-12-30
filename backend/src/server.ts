@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { db, bus, RegistrationFacade } from './facade.js';
 import { password as passwordRoutes } from './password.js';
+import { extra } from './extra.js';
 import { CourseBuilder, CoursePrototype, CourseData } from './patterns/creational.js';
 import { Group, Lesson, BaseOffer, Mentoring, PrioritySupport, Certificate, PdfRenderer, HtmlRenderer } from './patterns/structural.js';
 import { stateOf, LessonBased, ModuleWeighted, LessonIterator } from './patterns/behavioural.js';
@@ -67,6 +68,7 @@ app.delete('/api/users/:id', auth('ADMIN'), h(async (req, res) => {
 }));
 
 app.use('/api/auth', passwordRoutes);
+app.use('/api', extra(auth));
 
 app.get('/api/courses', auth(), h(async (_q, res) => res.json(await db.query(
   `SELECT v.id "id", title "title", type "type", v.status "status", instructor "instructor", seats "seats", features "features",
