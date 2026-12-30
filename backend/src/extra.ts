@@ -86,6 +86,44 @@ export function extra(auth: Guard) {
     await db.query('DELETE FROM courses WHERE id=:id', { id }); res.json({ ok: true });
   }));
 
+  r.get('/courses/:id/lessons', staff, h(async (q, res) => {
+    const id = Number(q.params.id); await owns(res, id);
+    res.json(await db.query('SELECT id "id", module_name "module", title "title" FROM lessons WHERE course_id=:id ORDER BY id', { id }));
+  }));
+  r.post('/courses/:id/lessons', staff, h(async (q, res) => {
+    const id = Number(q.params.id); await owns(res, id);
+    const b = z.object({ module: z.string().trim().min(2).max(100), title: z.string().trim().min(2).max(120) }).parse(q.body);
+    await db.query('INSERT INTO lessons(course_id,module_name,title) VALUES(:id,:moduleName,:title)', { id, moduleName: b.module, title: b.title });
+    res.json({ ok: true });
+  }));
+  r.delete('/courses/:id/lessons/:lessonId', staff, h(async (q, res) => {
+    const id = Number(q.params.id), lessonId = Number(q.params.lessonId); await owns(res, id);
+    const [n] = await db.query<any>(`SELECT COUNT(*) "n" FROM registrations WHERE course_id=:id AND status IN('CONFIRMED','COMPLETED')`, { id });
+    if (n.n) throw new Error('Impossible : des étudiants suivent déjà ce cours');
+    await db.tx(async c => {
+      await c.execute('DELETE FROM lesson_progress WHERE lesson_id IN (SELECT id FROM lessons WHERE id=:lessonId AND course_id=:id)', { lessonId, id });
+      await c.execute('DELETE FROM lessons WHERE id=:lessonId AND course_id=:id', { lessonId, id });
+    });
+    res.json({ ok: true });
+  }));
+
+  r.get('/accounts', auth('ADMIN'), h(async (_q, res) => res.json(await db.query(
+    `SELECT id "id", name "name", email "email", role "role" FROM users WHERE status='APPROVED' ORDER BY role, name`))));
+  r.delete('/accounts/:id', auth('ADMIN'), h(async (q, res) => {
+    const id = Number(q.params.id);
+    const [u] = await db.query<any>('SELECT role "role" FROM users WHERE id=:id', { id });
+    if (!u || u.role === 'ADMIN') throw new Error('Impossible de supprimer ce compte');
+    const [n] = await db.query<any>('SELECT COUNT(*) "n" FROM courses WHERE instructor_id=:id', { id });
+    if (n.n) throw new Error('Supprimez d’abord les cours de ce formateur');
+    await db.tx(async c => {
+      for (const sql of [
+        'DELETE FROM lesson_progress WHERE registration_id IN (SELECT id FROM registrations WHERE student_id=:id)',
+        'DELETE FROM registrations WHERE student_id=:id', 'DELETE FROM submissions WHERE student_id=:id',
+        'DELETE FROM notifications WHERE user_id=:id', 'DELETE FROM users WHERE id=:id']) await c.execute(sql, { id });
+    });
+    res.json({ ok: true });
+  }));
+
   r.get('/students', auth('ADMIN'), h(async (_q, res) => res.json(await db.query(
     `SELECT u.id "id", u.name "name", u.email "email", (SELECT COUNT(*) FROM registrations g WHERE g.student_id=u.id) "courses"
      FROM users u WHERE u.role='STUDENT' AND u.status='APPROVED' ORDER BY u.name`))));

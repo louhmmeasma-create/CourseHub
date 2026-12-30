@@ -3,15 +3,15 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import AuthPage from './AuthPage';
 import { t, lang, Lang } from './i18n';
-import { RainbowButton } from '@/components/ui/rainbow-button';
 import { AnimatedList } from '@/components/ui/animated-list';
-import { LayoutDashboard, User, BookOpen, ClipboardList, BrainCircuit, CalendarDays, History, Bell, Settings, Users, Sun, Moon, LogOut, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { Bell } from 'lucide-react';
+import { Sidebar, Header, Dashboard, LangMenu } from './shell';
 
 type Account = { token: string; user: { id: number; name: string; role: string } };
 const read = (): Account[] => { try { return JSON.parse(localStorage.accounts ?? '[]'); } catch { return []; } };
 const form = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
 const Btn = ({ children, onClick, type = 'button' }: { children: ReactNode; onClick?: () => void; type?: 'button' | 'submit' }) =>
-  <RainbowButton type={type} size="sm" onClick={onClick}>{children}</RainbowButton>;
+  <button className="btn" type={type} onClick={onClick}>{children}</button>;
 
 function Root() {
   const [accounts, setAccounts] = useState<Account[]>(read);
@@ -24,8 +24,7 @@ function Root() {
   useEffect(() => { document.documentElement.classList.toggle('dark', dark); localStorage.theme = dark ? 'dark' : 'light'; }, [dark]);
   const save = (list: Account[], id?: number) => { localStorage.accounts = JSON.stringify(list); localStorage.active = id ?? ''; setAccounts(list); setActive(id); };
   const account = accounts.find(a => a.user.id === active) ?? accounts[0];
-  const langs = <select aria-label={t('Langue')} value={code} onChange={e => { localStorage.lang = e.target.value; setCode(e.target.value as Lang); }} className="!w-auto bg-white dark:bg-[#241022]">
-    <option value="fr">FR</option><option value="en">EN</option><option value="ar">عربية</option></select>;
+  const langs = <LangMenu code={code} onChange={l => { localStorage.lang = l; setCode(l); }} />;
 
   if (!account || adding) return <>
     <div className="fixed right-3 top-3 z-50 flex gap-2">{langs}{adding && account && <Btn onClick={() => { history.replaceState(null, '', '/'); setAdding(false); }}>{t('Annuler')}</Btn>}</div>
@@ -56,12 +55,14 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
   const [info, setInfo] = useState('');
   const [small, setSmall] = useState(localStorage.sidebar === 'small');
   const [query, setQuery] = useState('');
+  const [mobile, setMobile] = useState(false);
   useEffect(() => { localStorage.sidebar = small ? 'small' : 'large'; }, [small]);
 
   const api = async (url: string, method = 'GET', body?: unknown) => {
     const r = await fetch('/api' + url, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined });
     if (r.status === 401) { logout(); throw new Error('Session expirée'); }
-    const data = await r.json().catch(() => ({ error: 'Serveur indisponible' }));
+    const data = await r.json().catch(() => null);
+    if (r.status >= 500 || data === null) throw new Error('Impossible de charger les données. Réessayez dans un instant.');
     if (!r.ok) throw new Error(data.error);
     return data;
   };
@@ -86,41 +87,19 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
   const found = (page === 'Mes cours' && !staff ? mine : courses).filter(c => c.title.toLowerCase().includes(query.toLowerCase()));
   const empty = <p className="text-[#817581]">{t('Aucun élément.')}</p>;
 
-  const menu = [['Tableau de bord', LayoutDashboard], ['Mon profil', User], ['Mes cours', BookOpen], ['Devoirs', ClipboardList], ['Tests', BrainCircuit], ['Événements', CalendarDays], ['Historique', History], ['Notifications', Bell], ...(admin ? [['Étudiants', Users]] : []), ['Paramètres', Settings]] as [string, typeof Bell][];
-  const item = `flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ${small ? 'md:justify-center' : ''}`;
-  const idle = 'text-[#817581] hover:bg-[#F3F5F8] dark:hover:bg-[#3B1237]';
+  const go = (p: string) => { setPage(p); setOpen(null); setSubs(null); setError(''); setInfo(''); setMobile(false); };
 
   return (
     <div className="min-h-screen md:flex">
-      <nav className={`flex flex-wrap gap-1 border-e border-[#D9DCE4] bg-white p-3 transition-[width] duration-300 md:sticky md:top-0 md:h-screen md:flex-col md:flex-nowrap md:overflow-y-auto dark:border-[#4A2945] dark:bg-[#241022] ${small ? 'md:w-20' : 'md:w-60'}`}>
-        <div className="mb-4 flex items-center justify-center gap-2">
-          <img src="/azule-logo.svg" alt="Azule" className="h-10 w-auto drop-shadow-[0_0_10px_rgba(142,102,137,0.6)] dark:brightness-0 dark:invert" />
-          {!small && <b className="text-xl tracking-wide">AZULE</b>}
-        </div>
-        {menu.map(([p, Icon]) => <button key={p} title={t(p)} aria-label={t(p)} onClick={() => { setPage(p); setOpen(null); setSubs(null); setError(''); setInfo(''); }}
-          className={`${item} ${page === p ? 'bg-[#E8DCEC] font-semibold text-[#3B1237]' : idle}`}><Icon size={20} />{!small && t(p)}</button>)}
-        <button className={`${item} ${idle} md:mt-auto`} title={t(dark ? 'Mode clair' : 'Mode sombre')} onClick={toggleDark}>{dark ? <Sun size={20} /> : <Moon size={20} />}{!small && t(dark ? 'Mode clair' : 'Mode sombre')}</button>
-        <button className={`${item} ${idle}`} title={t(small ? 'Agrandir' : 'Réduire')} onClick={() => setSmall(!small)}>{small ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}{!small && t('Réduire')}</button>
-        <button className={`${item} ${idle}`} title={t('Déconnexion')} onClick={logout}><LogOut size={20} />{!small && t('Déconnexion')}</button>
-      </nav>
-      <main className="min-w-0 flex-1 space-y-4 p-6">
-        <header className="flex flex-wrap items-center gap-3">
-          <div className="me-auto"><h1 className="text-2xl font-bold">{t('Bonjour')}, {user.name}</h1><p className="text-sm text-[#817581]">{t('Heureux de vous revoir sur Azule.')}</p></div>
-          <label className="flex items-center gap-2"><Search size={18} /><input value={query} onChange={e => { setQuery(e.target.value); setPage('Mes cours'); }} placeholder={t('Rechercher un cours')} /></label>
-          {langs}
-          <button className="card relative cursor-pointer !p-2" aria-label={t('Notifications')} onClick={() => setPage('Notifications')}><Bell size={20} />{unread > 0 && <span className="absolute -end-1 -top-1 rounded-full bg-[#521B4A] px-1.5 text-xs text-white">{unread}</span>}</button>
-          <select aria-label={t('Compte')} className="!w-auto bg-white dark:bg-[#241022]" value={user.id} onChange={e => e.target.value === 'add' ? add() : switchTo(+e.target.value)}>
-            {accounts.map(a => <option key={a.user.id} value={a.user.id}>{a.user.name}</option>)}<option value="add">+ {t('Ajouter un compte')}</option>
-          </select>
-        </header>
-        {error && <p role="alert" className="card text-red-600">{error}</p>}
+      {mobile && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setMobile(false)} />}
+      <Sidebar page={page} go={go} admin={admin} small={small} setSmall={setSmall} logout={logout} mobile={mobile} />
+      <main className="min-w-0 flex-1 space-y-5 p-4 md:p-8">
+        <Header user={user} accounts={accounts} query={query} search={q => { setQuery(q); setPage(page === 'Étudiants' ? page : 'Mes cours'); }} langs={langs} dark={dark} toggleDark={toggleDark} unread={unread} go={go} switchTo={switchTo} add={add} logout={logout} burger={() => setMobile(true)} />
+        {error && <div role="alert" className="card flex flex-wrap items-center gap-3"><span className="flex-1">{error}</span><Btn onClick={() => run(load)}>{t('Réessayer')}</Btn></div>}
         {info && <p role="status" className="card text-green-700">{info}</p>}
 
         {page === 'Tableau de bord' && <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {([['Cours', courses.length], ['Cours actifs', (staff ? courses.filter(c => c.status === 'PUBLISHED') : mine.filter(c => c.regStatus === 'CONFIRMED')).length], ['Devoirs', works.length], ['Terminés', mine.filter(c => c.regStatus === 'COMPLETED').length]] as const).map(([k, v]) =>
-              <div className="card" key={k}><p className="text-3xl font-bold">{v}</p>{t(k)}</div>)}
-          </div>
+          <Dashboard staff={staff} courses={courses} works={works} events={events} notes={notes} api={api} go={go} openCourse={id => { go('Mes cours'); setQuery(''); showLessons(id); }} />
           {pending.map(u => <div className="card flex flex-wrap gap-2" key={u.id}><span className="flex-1">{t('Nouveau compte')} : {u.name} ({u.email})</span>
             <Btn onClick={() => act(`/users/${u.id}/approve`, 'PUT')}>{t('Valider')}</Btn><Btn onClick={() => act(`/users/${u.id}`, 'DELETE')}>{t('Refuser')}</Btn></div>)}
           {regs.filter(r => r.status === 'PENDING').map(r => <div className="card flex flex-wrap gap-2" key={r.id}><span className="flex-1">{r.student}, {r.course}</span>
@@ -194,7 +173,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
         {page === 'Paramètres' && <>
           <form className="card max-w-md space-y-2" onSubmit={submit('/me/password', 'PUT')}>
             <input name="current" type="password" required placeholder={t('Mot de passe actuel')} /><input name="next" type="password" required minLength={8} placeholder={t('Nouveau mot de passe')} /><Btn type="submit">{t('Enregistrer')}</Btn></form>
-          <div className="card flex max-w-md flex-wrap items-center gap-2">{t('Langue')} {langs}<Btn onClick={toggleDark}>{t(dark ? 'Mode clair' : 'Mode sombre')}</Btn><Btn onClick={() => setSmall(!small)}>{t(small ? 'Agrandir' : 'Réduire')}</Btn></div>
+          <div className="card flex max-w-md flex-wrap items-center gap-2">{t('Langue')} {langs}<Btn onClick={() => setSmall(!small)}>{t(small ? 'Agrandir' : 'Réduire')}</Btn></div>
         </>}
       </main>
     </div>);

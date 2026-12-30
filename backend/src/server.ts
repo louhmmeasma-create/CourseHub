@@ -46,11 +46,12 @@ app.post('/api/auth/login', h(async (req, res) => {
 }));
 
 app.post('/api/auth/register', h(async (req, res) => {
-  const b = z.object({ name: z.string().trim().min(2).max(80), email: z.string().trim().email().max(120), password: z.string().min(8).max(72) }).parse(req.body);
+  const b = z.object({ name: z.string().trim().min(2).max(80), email: z.string().trim().email().max(120), password: z.string().min(8).max(72),
+    role: z.enum(['STUDENT', 'INSTRUCTOR']).default('STUDENT') }).parse(req.body);
   const hash = await bcrypt.hash(b.password, 10);
-  // le rôle est fixé par le serveur : une inscription publique crée toujours un étudiant
+  // seuls étudiant ou formateur sont acceptés : un compte ADMIN ne peut pas être créé par inscription
   try {
-    await db.query("INSERT INTO users(name,email,password_hash,role,status) VALUES(:name,:email,:hash,'STUDENT','PENDING')", { name: b.name, email: b.email, hash });
+    await db.query("INSERT INTO users(name,email,password_hash,role,status) VALUES(:name,:email,:hash,:role,'PENDING')", { name: b.name, email: b.email, hash, role: b.role });
   } catch (e: any) {
     if (e.errorNum === 1) return res.status(409).json({ error: 'Cet e-mail est déjà utilisé' });
     throw e;
@@ -59,7 +60,7 @@ app.post('/api/auth/register', h(async (req, res) => {
 }));
 
 app.get('/api/users/pending', auth('ADMIN'), h(async (_q, res) => res.json(await db.query(
-  `SELECT id "id", name "name", email "email" FROM users WHERE status='PENDING' ORDER BY id`))));
+  `SELECT id "id", name "name", email "email", role "role" FROM users WHERE status='PENDING' ORDER BY id`))));
 app.put('/api/users/:id/approve', auth('ADMIN'), h(async (req, res) => {
   await db.query(`UPDATE users SET status='APPROVED' WHERE id=:id AND status='PENDING'`, { id: Number(req.params.id) }); res.json({ ok: true });
 }));
@@ -71,7 +72,7 @@ app.use('/api/auth', passwordRoutes);
 app.use('/api', extra(auth));
 
 app.get('/api/courses', auth(), h(async (_q, res) => res.json(await db.query(
-  `SELECT v.id "id", title "title", type "type", v.status "status", instructor "instructor", seats "seats", features "features",
+  `SELECT v.id "id", title "title", type "type", v.status "status", instructor "instructor", v.instructor_id "instructorId", v.capacity "capacity", seats "seats", features "features",
    r.id "regId", r.status "regStatus" FROM v_courses v LEFT JOIN registrations r ON r.course_id=v.id AND r.student_id=:studentId ORDER BY v.id`,
   { studentId: res.locals.user.id }))));
 

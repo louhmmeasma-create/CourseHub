@@ -1,9 +1,9 @@
 # CourseHub (version 1, cœur du projet)
 ## Installation
-1. SQL Developer : exécuter `database/01` (SYSTEM), puis `02`, `03`, `04` (utilisateur coursehub).
+1. SQL Developer : exécuter `database/01` (SYSTEM), puis `02` à `07` (utilisateur coursehub).
 2. `cd backend && npm install && cp .env.example .env` (adapter les valeurs), `npm run seed`, `npm run dev`
 3. `cd frontend && npm install && npm run dev`, ouvrir http://localhost:5173
-Comptes : admin@ / prof@ / etudiant@coursehub.test, mot de passe `Demo1234!`
+Compte : admin@coursehub.test, mot de passe `Demo1234!` (à changer). Les étudiants et formateurs s’inscrivent, puis l’admin les valide.
 
 ## API
 POST /api/auth/login · GET, POST /api/courses · POST /api/courses/:id/duplicate · PUT /api/courses/:id/publish
