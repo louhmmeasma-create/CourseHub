@@ -6,7 +6,7 @@ import { MeshLettering } from '@/components/ui/mesh-lettering';
 
 const CLIP_LOGIN = 'polygon(0 0, 100% 0, 100% 100%, 6% 100%)';
 const CLIP_REGISTER = 'polygon(0 0, 100% 0, 94% 100%, 0 100%)';
-const input = 'flex h-12 w-full rounded-xl border border-[#3B1237]/10 bg-white px-4 text-[15px] text-[#3B1237] shadow-sm placeholder:text-[#3B1237]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B1237]';
+const input = 'flex h-12 w-full rounded-xl border border-[#570D2B]/10 bg-white px-4 text-[15px] text-[#570D2B] shadow-sm placeholder:text-[#570D2B]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#570D2B]';
 
 export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user: any }) => void }) {
   const [path, setPath] = useState(location.pathname);
@@ -40,7 +40,7 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
   }
 
   return (
-    <div dir="ltr" className="relative flex min-h-screen w-full bg-[#E3E8EF] text-[#3B1237] md:h-screen md:overflow-hidden">
+    <div dir="ltr" className="relative flex min-h-screen w-full bg-[#FCFAFB] text-[#570D2B] md:h-screen md:overflow-hidden">
       <div className={`absolute left-0 top-0 hidden h-full w-1/2 transition-[translate,clip-path] duration-[800ms] ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none md:block ${reg ? 'translate-x-full' : 'translate-x-0'}`}
         style={{ clipPath: reg ? CLIP_LOGIN : CLIP_REGISTER }}>
         <div className="relative h-full w-full overflow-hidden bg-[#4A0C28]">
@@ -67,7 +67,7 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
             <header className="animate-fade-up space-y-1.5">
               <img src="/azule-logo.png" alt="Azule" className="mx-auto h-16 w-auto drop-shadow-[0_0_16px_rgba(214,51,132,0.75)]" />
               <h1 className="text-4xl font-bold tracking-tight">{t(reg ? 'Créer un compte' : forgot ? 'Mot de passe oublié' : reset ? 'Nouveau mot de passe' : 'Connexion')}</h1>
-              <p className="text-[15px] text-[#3B1237]/70">{t(reg ? 'Rejoignez la communauté.' : forgot ? 'Recevez un lien par e-mail.' : reset ? 'Au moins 8 caractères.' : 'Heureux de vous revoir.')}</p>
+              <p className="text-[15px] text-[#570D2B]/70">{t(reg ? 'Rejoignez la communauté.' : forgot ? 'Recevez un lien par e-mail.' : reset ? 'Au moins 8 caractères.' : 'Heureux de vous revoir.')}</p>
             </header>
             {info && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-center text-sm text-green-700">{info}</div>}
             {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-600">{error}</div>}
@@ -79,7 +79,7 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
               {!forgot && <label className="block space-y-1 text-sm font-medium">{t('Mot de passe')}
                 <span className="relative block">
                   <input name="password" type={show ? 'text' : 'password'} required minLength={reg || reset ? 8 : 1} autoComplete={reg ? 'new-password' : 'current-password'} placeholder="••••••••" className={`${input} pr-24`} />
-                  <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#3B1237]/60">{t(show ? 'Masquer' : 'Afficher')}</button>
+                  <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#570D2B]/60">{t(show ? 'Masquer' : 'Afficher')}</button>
                 </span>
               </label>}
               {!forgot && !reset && !reg && <button type="button" onClick={() => go('/forgot')} className="cursor-pointer text-sm underline">{t('Mot de passe oublié ?')}</button>}
@@ -88,9 +88,9 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
                 {t(busy ? 'Patientez…' : reg ? 'Créer un compte' : forgot ? 'Envoyer le lien' : reset ? 'Enregistrer' : 'Se connecter')}
               </RainbowButton>
             </form>
-            <p className="animate-fade-up text-center text-[15px] text-[#3B1237]/70 [animation-delay:300ms]">
+            <p className="animate-fade-up text-center text-[15px] text-[#570D2B]/70 [animation-delay:300ms]">
               {forgot || reset ? '' : t(reg ? 'Déjà un compte ?' : 'Pas encore de compte ?') + ' '}
-              <button type="button" onClick={() => go(reg || forgot || reset ? '/login' : '/register')} className="cursor-pointer font-semibold text-[#3B1237] hover:underline">{t(forgot || reset ? 'Retour à la connexion' : reg ? 'Se connecter' : 'S’inscrire')}</button>
+              <button type="button" onClick={() => go(reg || forgot || reset ? '/login' : '/register')} className="cursor-pointer font-semibold text-[#570D2B] hover:underline">{t(forgot || reset ? 'Retour à la connexion' : reg ? 'Se connecter' : 'S’inscrire')}</button>
             </p>
           </div>
         </div>

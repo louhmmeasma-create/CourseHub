@@ -21,9 +21,10 @@ import {
 } from '@/components/ui/chart';
 import { lang, t } from '@/i18n';
 
-const BURGUNDY = '#713451';
-const PEACH = '#F2B69B';
-const BEIGE = '#EEE5D4';
+const BURGUNDY = '#570D2B';
+const TEAL = '#27877D';
+const GOLD = '#D2A34F';
+const BLUE = '#7186B5';
 
 function startOfWeek(d: Date) {
   const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -86,7 +87,7 @@ export function WeeklyProgressChart({
 
   const config = {
     devoirs: { label: t('Devoirs'), color: BURGUNDY },
-    evenements: { label: t('Événements'), color: PEACH },
+    evenements: { label: t('Événements'), color: TEAL },
   } satisfies ChartConfig;
 
   return (
@@ -98,6 +99,8 @@ export function WeeklyProgressChart({
         <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
         <ChartLegend content={<ChartLegendContent />} />
         <Line
+          isAnimationActive={true}
+          animationDuration={900}
           type="monotone"
           dataKey="devoirs"
           stroke={BURGUNDY}
@@ -106,12 +109,14 @@ export function WeeklyProgressChart({
           activeDot={{ r: 6.5, fill: BURGUNDY }}
         />
         <Line
+          isAnimationActive={true}
+          animationDuration={900}
           type="monotone"
           dataKey="evenements"
-          stroke={PEACH}
+          stroke={TEAL}
           strokeWidth={2.75}
-          dot={{ r: 4.5, fill: PEACH, strokeWidth: 0 }}
-          activeDot={{ r: 6.5, fill: PEACH }}
+          dot={{ r: 4.5, fill: TEAL, strokeWidth: 0 }}
+          activeDot={{ r: 6.5, fill: TEAL }}
         />
       </LineChart>
     </ChartContainer>
@@ -165,11 +170,11 @@ export function CourseStatsChart({
     studentProgressMode
       ? {
           primary: { label: t('Progression'), color: BURGUNDY },
-          secondary: { label: t('Restant'), color: BEIGE },
+          secondary: { label: t('Restant'), color: GOLD },
         }
       : {
           primary: { label: t('Inscrits'), color: BURGUNDY },
-          secondary: { label: t('Places libres'), color: PEACH },
+          secondary: { label: t('Places libres'), color: TEAL },
         }
   ) satisfies ChartConfig;
 
@@ -188,10 +193,12 @@ export function CourseStatsChart({
           }
         />
         <ChartLegend content={<ChartLegendContent />} />
-        <Bar dataKey="primary" fill={BURGUNDY} radius={[6, 6, 0, 0]} maxBarSize={30} />
+        <Bar isAnimationActive={true} animationDuration={850} dataKey="primary" fill={BURGUNDY} radius={[6, 6, 0, 0]} maxBarSize={30} />
         <Bar
+          isAnimationActive={true}
+          animationDuration={850}
           dataKey="secondary"
-          fill={studentProgressMode ? BEIGE : PEACH}
+          fill={studentProgressMode ? BLUE : TEAL}
           radius={[6, 6, 0, 0]}
           maxBarSize={30}
         />
@@ -221,8 +228,8 @@ export function CourseDistributionChart({
 
     return [
       { key: 'completed', name: t('Terminés'), value: completed, fill: BURGUNDY },
-      { key: 'active', name: t('Actifs'), value: active, fill: PEACH },
-      { key: 'pending', name: t('En attente'), value: pending, fill: BEIGE },
+      { key: 'active', name: t('Actifs'), value: active, fill: TEAL },
+      { key: 'pending', name: t('En attente'), value: pending, fill: GOLD },
     ];
   }, [staff, courses]);
 
@@ -233,8 +240,8 @@ export function CourseDistributionChart({
 
   const config = {
     completed: { label: t('Terminés'), color: BURGUNDY },
-    active: { label: t('Actifs'), color: PEACH },
-    pending: { label: t('En attente'), color: BEIGE },
+    active: { label: t('Actifs'), color: TEAL },
+    pending: { label: t('En attente'), color: GOLD },
   } satisfies ChartConfig;
 
   return (
@@ -252,6 +259,10 @@ export function CourseDistributionChart({
             outerRadius={80}
             paddingAngle={3}
             strokeWidth={0}
+            isAnimationActive={true}
+            animationBegin={120}
+            animationDuration={1100}
+            animationEasing="ease-out"
           >
             {data.map((entry) => (
               <Cell key={entry.key} fill={entry.fill} />

@@ -58,7 +58,7 @@ export function LangMenu({ code, onChange }: { code: Lang; onChange: (l: Lang) =
           <button
             key={id}
             type="button"
-            className={`pop-item ${id === code ? 'bg-[#F3E9EE]/70 font-semibold text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]' : ''}`}
+            className={`pop-item ${id === code ? 'bg-[#F6E8EF]/70 font-semibold text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]' : ''}`}
             onClick={(e) => {
               e.currentTarget.closest('details')!.open = false;
               onChange(id);
@@ -84,10 +84,10 @@ const CollapsedTooltip = ({ label, show }: { label: string; show: boolean }) =>
   ) : null;
 
 export function menuForRole(role: string): [string, typeof Bell][] {
+  // Navigation courte et adaptée aux responsabilités de chaque rôle.
   if (role === 'ADMIN') {
     return [
       ['Tableau de bord', LayoutDashboard],
-      ['Mon profil', User],
       ['Cours', BookOpen],
       ['Étudiants', Users],
       ['Formateurs', GraduationCap],
@@ -99,7 +99,6 @@ export function menuForRole(role: string): [string, typeof Bell][] {
   if (role === 'INSTRUCTOR') {
     return [
       ['Tableau de bord', LayoutDashboard],
-      ['Mon profil', User],
       ['Mes cours', BookOpen],
       ['Étudiants', Users],
       ['Devoirs', ClipboardList],
@@ -110,7 +109,6 @@ export function menuForRole(role: string): [string, typeof Bell][] {
   }
   return [
     ['Tableau de bord', LayoutDashboard],
-    ['Mon profil', User],
     ['Mes cours', BookOpen],
     ['Devoirs', ClipboardList],
     ['Tests', BrainCircuit],
@@ -153,9 +151,9 @@ export function Sidebar({
   return (
     <nav
       aria-label="Navigation principale"
-      className={`${
+      className={`azule-side ${
         mobile ? 'fixed inset-y-0 start-0 z-40 flex shadow-2xl' : 'hidden'
-      } w-[264px] shrink-0 flex-col border-e border-[#EAE4DF] bg-white px-3.5 py-5 text-[#241F25] transition-[width] duration-300 ease-in-out md:sticky md:top-0 md:flex md:h-screen dark:border-white/[0.09] dark:bg-[#1C171C] dark:text-[#F6F1F4] ${
+      } w-[264px] shrink-0 flex-col border-e border-[#F0E4EA] bg-white px-3.5 py-5 text-[#241F25] transition-[width] duration-300 ease-in-out md:sticky md:top-0 md:flex md:h-screen dark:border-white/[0.09] dark:bg-[#1C171C] dark:text-[#F6F1F4] ${
         small ? 'md:w-[92px] md:px-2.5' : ''
       }`}
     >
@@ -179,7 +177,7 @@ export function Sidebar({
             } w-auto shrink-0 object-contain dark:brightness-0 dark:invert`}
           />
           <span
-            className={`font-editorial text-[21px] font-bold tracking-[0.16em] text-[#57243F] dark:text-[#E8B4CB] ${labelClass}`}
+            className={`font-editorial text-[21px] font-bold tracking-[0.16em] text-[#3F0820] dark:text-[#E8B4CB] ${labelClass}`}
           >
             AZULE
           </span>
@@ -190,7 +188,7 @@ export function Sidebar({
           onClick={() => setSmall(!small)}
           title={t(small ? 'Agrandir le menu' : 'Réduire le menu')}
           aria-label={t(small ? 'Agrandir le menu' : 'Réduire le menu')}
-          className="hidden size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[#5D555F] transition-colors hover:bg-[#F3E9EE] hover:text-[#713451] md:grid dark:text-[#BDB3BC] dark:hover:bg-[#381E2C] dark:hover:text-[#E8B4CB]"
+          className="hidden size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[#5D555F] transition-colors hover:bg-[#F6E8EF] hover:text-[#570D2B] md:grid dark:text-[#BDB3BC] dark:hover:bg-[#381E2C] dark:hover:text-[#E8B4CB]"
         >
           {small ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
         </button>
@@ -200,7 +198,7 @@ export function Sidebar({
             type="button"
             onClick={closeMobile}
             aria-label={t('Annuler')}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-[#5D555F] hover:bg-[#FAF9F7] md:hidden dark:hover:bg-white/10"
+            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-[#5D555F] hover:bg-[#FCFAFB] md:hidden dark:hover:bg-white/10"
           >
             <X size={20} />
           </button>
@@ -231,8 +229,8 @@ export function Sidebar({
                 strokeWidth={active ? 2.15 : 1.8}
                 className={`shrink-0 transition-colors ${
                   active
-                    ? 'text-[#713451] dark:text-[#E8B4CB]'
-                    : 'text-[#5D555F] group-hover/nav:text-[#713451] dark:text-[#BDB3BC] dark:group-hover/nav:text-[#E8B4CB]'
+                    ? 'text-[#570D2B] dark:text-[#E8B4CB]'
+                    : 'text-[#5D555F] group-hover/nav:text-[#570D2B] dark:text-[#BDB3BC] dark:group-hover/nav:text-[#E8B4CB]'
                 }`}
               />
               <span className={`flex-1 truncate ${labelClass}`}>{t(p)}</span>
@@ -242,7 +240,7 @@ export function Sidebar({
                     small
                       ? 'md:absolute md:end-2.5 md:top-2 md:size-2 md:p-0'
                       : 'px-2 py-0.5 text-[12px]'
-                  } rounded-full bg-[#713451] font-semibold text-white dark:bg-[#D98CB0] dark:text-[#1C171C]`}
+                  } rounded-full bg-[#570D2B] font-semibold text-white dark:bg-[#D98CB0] dark:text-[#1C171C]`}
                 >
                   <span className={small ? 'md:hidden' : ''}>{unread}</span>
                 </span>
@@ -254,7 +252,7 @@ export function Sidebar({
       </div>
 
       {/* Pied de sidebar : Mode sombre & Déconnexion uniquement */}
-      <div className="mt-4 space-y-1 border-t border-[#EAE4DF] pt-3.5 dark:border-white/[0.09]">
+      <div className="mt-4 space-y-1 border-t border-[#F0E4EA] pt-3.5 dark:border-white/[0.09]">
         <button
           type="button"
           title={t(dark ? 'Mode clair' : 'Mode sombre')}
@@ -276,7 +274,7 @@ export function Sidebar({
             className={`${
               small ? 'md:hidden' : ''
             } flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-              dark ? 'justify-end bg-[#713451]' : 'justify-start bg-[#E6E0DB]'
+              dark ? 'justify-end bg-[#570D2B]' : 'justify-start bg-[#E6E0DB]'
             }`}
           >
             <span className="size-4 rounded-full bg-white shadow-2xs" />
@@ -384,7 +382,7 @@ export function Header(p: {
         >
           <Bell size={18} className="text-[#4A434B] dark:text-[#D5CCD4]" />
           {p.unread > 0 && (
-            <span className="absolute -end-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#713451] px-1 text-[11px] font-bold text-white ring-2 ring-[#FAF9F7] dark:bg-[#D98CB0] dark:text-[#1C171C] dark:ring-[#151115]">
+            <span className="absolute -end-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#570D2B] px-1 text-[11px] font-bold text-white ring-2 ring-[#FCFAFB] dark:bg-[#D98CB0] dark:text-[#1C171C] dark:ring-[#151115]">
               {p.unread}
             </span>
           )}
@@ -392,10 +390,10 @@ export function Header(p: {
 
         <details className="relative">
           <summary
-            className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-[#E6E0DB] bg-white px-2 py-1 shadow-[0_1px_4px_rgba(36,31,37,0.03)] transition hover:bg-[#FAF9F7] dark:border-white/12 dark:bg-[#1E191E] dark:hover:bg-white/[0.07]"
+            className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-[#E6E0DB] bg-white px-2 py-1 shadow-[0_1px_4px_rgba(36,31,37,0.03)] transition hover:bg-[#FCFAFB] dark:border-white/12 dark:bg-[#1E191E] dark:hover:bg-white/[0.07]"
             aria-label={t('Compte')}
           >
-            <span className="grid size-7 place-items-center rounded-lg bg-[#F3E9EE] text-[13px] font-bold text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+            <span className="grid size-7 place-items-center rounded-lg bg-[#F6E8EF] text-[13px] font-bold text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
               {initials(p.user.name)}
             </span>
             <ChevronDown size={15} className="muted hidden sm:block" />
@@ -406,7 +404,7 @@ export function Header(p: {
               e.currentTarget.closest('details')!.open = false;
             }}
           >
-            <div className="border-b border-[#EAE4DF] px-3 py-2 dark:border-white/10">
+            <div className="border-b border-[#F0E4EA] px-3 py-2 dark:border-white/10">
               <p className="truncate text-[15px] font-semibold">{p.user.name}</p>
               <p className="muted text-[13.5px]">{p.user.role}</p>
             </div>
@@ -420,22 +418,22 @@ export function Header(p: {
                     className="pop-item"
                     onClick={() => p.switchTo(a.user.id)}
                   >
-                    <span className="grid size-6 place-items-center rounded-md bg-[#F2EBDD] text-[11px] font-bold text-[#57243F]">
+                    <span className="grid size-6 place-items-center rounded-md bg-[#F2EBDD] text-[11px] font-bold text-[#3F0820]">
                       {initials(a.user.name)}
                     </span>
                     <span className="truncate">{a.user.name}</span>
                   </button>
                 ))}
-              <button type="button" className="pop-item" onClick={() => p.go('Mon profil')}>
-                <User size={16} className="muted" />
-                {t('Mon profil')}
+              <button type="button" className="pop-item" onClick={() => p.go('Paramètres')}>
+                <Settings size={16} className="muted" />
+                {t('Paramètres')}
               </button>
               <button type="button" className="pop-item" onClick={p.add}>
-                <span className="text-base leading-none text-[#713451] dark:text-[#E8B4CB]">+</span>
+                <span className="text-base leading-none text-[#570D2B] dark:text-[#E8B4CB]">+</span>
                 {t('Ajouter un compte')}
               </button>
             </div>
-            <div className="border-t border-[#EAE4DF] pt-1 dark:border-white/10">
+            <div className="border-t border-[#F0E4EA] pt-1 dark:border-white/10">
               <button
                 type="button"
                 className="pop-item text-[#8E233F] hover:bg-[#FBE6EB]/70 hover:text-[#8E233F] dark:text-[#F4A7B9]"
@@ -473,7 +471,7 @@ const Box = ({
     <div className="flex items-start justify-between gap-3">
       <div className="flex items-center gap-3">
         {icon && (
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#F3E9EE] text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
             {icon}
           </span>
         )}
@@ -502,7 +500,7 @@ const Box = ({
 const EmptyBox = ({ icon }: { icon?: ReactNode }) => (
   <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#E6E0DB] px-4 py-7 text-center dark:border-white/12">
     {icon && (
-      <span className="grid size-10 place-items-center rounded-full bg-[#F3E9EE] text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+      <span className="grid size-10 place-items-center rounded-full bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
         {icon}
       </span>
     )}
@@ -518,6 +516,7 @@ export function Dashboard({
   notes,
   certs,
   studentsCount,
+  users = [],
   api,
   go,
   openCourse,
@@ -529,15 +528,17 @@ export function Dashboard({
   notes: any[];
   certs: any[];
   studentsCount?: number;
+  users?: { role: string }[];
   api: (u: string) => Promise<any>;
   go: (p: string) => void;
   openCourse: (regId: number) => void;
 }) {
   const staff = role !== 'STUDENT';
   const admin = role === 'ADMIN';
-  const coursesPage = admin ? 'Cours' : 'Mes cours';
   const mine = courses.filter((c) => c.regId);
-  const active = mine.filter((c) => c.regStatus === 'CONFIRMED');
+  const active = staff
+    ? courses.filter((c) => c.status === 'PUBLISHED')
+    : mine.filter((c) => c.regStatus === 'CONFIRMED');
   const [pct, setPct] = useState<Record<number, number>>({});
   const ids = staff
     ? ''
@@ -554,342 +555,93 @@ export function Dashboard({
     }
   }, [ids]);
 
-  const today = new Date().toLocaleDateString('en-CA');
-  const nextEvents = events
-    .filter((e) => String(e.date).slice(0, 10) >= today)
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-    .slice(0, 4);
-  const tasks = works.filter((w) => w.kind === 'TASK').slice(0, 5);
   const issuedCerts = certs.filter((c) => c.certStatus === 'ISSUED').length;
-
-  const assignmentStatus = (w: any) =>
-    staff
-      ? 'Publié'
-      : w.grade != null
-        ? 'Noté'
-        : w.answer
-          ? 'Rendu'
-          : String(w.due).slice(0, 10) < today
-            ? 'En retard'
-            : 'À faire';
-
-  const statusTone = (st: string) => {
-    if (st === 'Noté' || st === 'PUBLISHED' || st === 'COMPLETED') {
-      return 'bg-[#F3E9EE] text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]';
-    }
-    if (st === 'Rendu' || st === 'Publié') {
-      return 'bg-[#F2EBDD] text-[#57243F] dark:bg-[#332B23] dark:text-[#E5D5C0]';
-    }
-    if (st === 'En retard') {
-      return 'bg-[#FBE6EB] text-[#8E233F] dark:bg-[#3B1B24] dark:text-[#F4A7B9]';
-    }
-    return 'bg-[#F2B69B]/30 text-[#6F331B] dark:bg-[#472B1F] dark:text-[#F2B69B]';
-  };
-
-  const courseStatusLabel = (status: string) => {
-    if (status === 'PUBLISHED') return t('Actifs');
-    if (status === 'COMPLETED') return t('Terminés');
-    if (status === 'DRAFT') return t('Brouillon');
-    return status;
-  };
+  const progressValues = mine
+    .filter((c) => pct[c.regId] != null)
+    .map((c) => Math.min(100, Math.max(0, Number(pct[c.regId]) || 0)));
+  const averageProgress = progressValues.length
+    ? Math.round(progressValues.reduce((sum, value) => sum + value, 0) / progressValues.length)
+    : 0;
 
   const stats = admin
     ? [
-        {
-          label: 'Nombre de cours',
-          value: courses.length,
-          Icon: BookOpen,
-          bg: 'bg-[#F3E9EE] text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]',
-        },
-        {
-          label: 'Cours actifs',
-          value: courses.filter((c) => c.status === 'PUBLISHED').length,
-          Icon: BrainCircuit,
-          bg: 'bg-[#F2B69B]/30 text-[#713451] dark:bg-[#452A22] dark:text-[#F2B69B]',
-        },
-        {
-          label: 'Étudiants',
-          value: studentsCount ?? 0,
-          Icon: Users,
-          bg: 'bg-[#F2EBDD] text-[#57243F] dark:bg-[#322B23] dark:text-[#EEE5D4]',
-        },
-        {
-          label: 'Certificats',
-          value: issuedCerts,
-          Icon: Award,
-          bg: 'bg-[#F3E9EE] text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]',
-        },
+        { label: 'Nombre de cours', value: courses.length, Icon: BookOpen, tone: 'rose' },
+        { label: 'Étudiants', value: studentsCount ?? users.filter((u) => u.role === 'STUDENT').length, Icon: Users, tone: 'blue' },
+        { label: 'Formateurs', value: users.filter((u) => u.role === 'INSTRUCTOR').length, Icon: GraduationCap, tone: 'lavender' },
       ]
     : role === 'INSTRUCTOR'
       ? [
-          {
-            label: 'Nombre de cours',
-            value: courses.length,
-            Icon: BookOpen,
-            bg: 'bg-[#F3E9EE] text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]',
-          },
-          {
-            label: 'Cours actifs',
-            value: courses.filter((c) => c.status === 'PUBLISHED').length,
-            Icon: BrainCircuit,
-            bg: 'bg-[#F2B69B]/30 text-[#713451] dark:bg-[#452A22] dark:text-[#F2B69B]',
-          },
-          {
-            label: 'Devoirs',
-            value: works.length,
-            Icon: ClipboardList,
-            bg: 'bg-[#F2EBDD] text-[#57243F] dark:bg-[#322B23] dark:text-[#EEE5D4]',
-          },
-          {
-            label: 'Certificats',
-            value: issuedCerts,
-            Icon: Award,
-            bg: 'bg-[#F3E9EE] text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]',
-          },
+          { label: 'Mes cours', value: courses.length, Icon: BookOpen, tone: 'rose' },
+          { label: 'Cours actifs', value: active.length, Icon: BrainCircuit, tone: 'blue' },
+          { label: 'Étudiants', value: studentsCount ?? 0, Icon: Users, tone: 'lavender' },
         ]
       : [
-          {
-            label: 'Nombre de cours',
-            value: mine.length,
-            Icon: BookOpen,
-            bg: 'bg-[#F3E9EE] text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]',
-          },
-          {
-            label: 'Cours actifs',
-            value: active.length,
-            Icon: BrainCircuit,
-            bg: 'bg-[#F2B69B]/30 text-[#713451] dark:bg-[#452A22] dark:text-[#F2B69B]',
-          },
-          {
-            label: 'Devoirs',
-            value: works.length,
-            Icon: ClipboardList,
-            bg: 'bg-[#F2EBDD] text-[#57243F] dark:bg-[#322B23] dark:text-[#EEE5D4]',
-          },
-          {
-            label: 'Certificats',
-            value: issuedCerts,
-            Icon: Award,
-            bg: 'bg-[#F3E9EE] text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]',
-          },
+          { label: 'Mes cours', value: mine.length, Icon: BookOpen, tone: 'rose' },
+          { label: 'Cours en cours', value: active.length, Icon: BrainCircuit, tone: 'blue' },
+          { label: 'Progression moyenne', value: `${averageProgress}%`, Icon: Award, tone: 'lavender' },
         ];
 
-  const previewCourses = (staff ? courses : active.length ? active : courses).slice(0, 4);
-  const recentNotes = [...notes].reverse().slice(0, 4);
-
   return (
-    <div className="space-y-5">
-      {/* Ligne 1 : Cartes statistiques */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map(({ label, value, Icon, bg }) => (
+    <div className="space-y-6">
+      {/* Indicateurs essentiels : trois cartes maximum selon le rôle */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {stats.map(({ label, value, Icon, tone }) => (
           <div
             key={label}
-            className="card flex items-center justify-between gap-4 py-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-[#713451]/25 hover:shadow-[0_8px_24px_rgba(113,52,81,0.06)]"
+            className="dashboard-stat-card card flex min-h-[122px] items-center justify-between gap-4 p-5 transition-all duration-200 hover:-translate-y-1"
           >
             <div>
-              <p className="muted text-[14px] font-medium">{t(label)}</p>
-              <p className="font-editorial mt-1 text-[30px] font-bold leading-tight text-[#241F25] dark:text-[#F6F1F4]">
+              <p className="muted text-sm font-medium">{t(label)}</p>
+              <p className="font-editorial mt-2 text-[32px] font-bold leading-none text-[#241F25] dark:text-[#F6F1F4]">
                 {value}
               </p>
             </div>
-            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${bg}`}>
-              <Icon size={22} strokeWidth={1.85} />
+            <span className={`dashboard-stat-icon dashboard-stat-${tone}`}>
+              <Icon size={23} strokeWidth={1.9} />
             </span>
           </div>
         ))}
       </div>
 
-      {/* Ligne 2 : Aperçu des cours, Prochains événements, Activité récente */}
-      <div className="grid items-start gap-5 xl:grid-cols-12">
-        <Box
-          className="xl:col-span-6"
-          title={staff ? 'Aperçu des cours' : 'Continuer l’apprentissage'}
-          page={coursesPage}
-          go={go}
-        >
-          {previewCourses.length ? (
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              {previewCourses.map((c) => (
-                <article
-                  key={c.id}
-                  className="flex flex-col justify-between rounded-2xl border border-[#EAE4DF] bg-[#FAF9F7]/75 p-4 transition-colors hover:border-[#713451]/25 dark:border-white/[0.08] dark:bg-white/[0.03]"
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="grid size-8 place-items-center rounded-lg bg-[#F3E9EE] text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
-                        <BookOpen size={17} />
-                      </span>
-                      <span className={`badge ${statusTone(c.status)}`}>
-                        {courseStatusLabel(c.status)}
-                      </span>
-                    </div>
-                    <div>
-                      <h3 className="line-clamp-1 text-[16px] font-semibold text-[#241F25] dark:text-[#F6F1F4]">
-                        {c.title}
-                      </h3>
-                      <p className="muted mt-0.5 text-[14px]">
-                        {c.instructor} · {c.seats} {t('places')}
-                      </p>
-                    </div>
-                    {!staff && c.regId && pct[c.regId] != null && (
-                      <div className="space-y-1.5 pt-1">
-                        <div className="flex justify-between text-[14px]">
-                          <span className="muted">{t('Progression')}</span>
-                          <span className="font-semibold text-[#713451] dark:text-[#E8B4CB]">
-                            {pct[c.regId]} %
-                          </span>
-                        </div>
-                        <progress className="bar" value={pct[c.regId]} max={100} />
-                      </div>
-                    )}
-                  </div>
-                  <div className="mt-3.5">
-                    <button
-                      type="button"
-                      className="btn-soft w-full"
-                      onClick={() => (staff || !c.regId ? go(coursesPage) : openCourse(c.regId))}
-                    >
-                      {t(staff || !c.regId ? 'Voir' : 'Continuer')}
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <EmptyBox />
-          )}
-        </Box>
-
-        {/* Calendrier simple */}
-        <Box
-          className="xl:col-span-3"
-          title="Prochains événements"
-          page={role === 'STUDENT' ? 'Événements' : undefined}
-          go={go}
-          icon={<Calendar size={19} />}
-        >
-          {nextEvents.length ? (
-            <div className="space-y-2.5">
-              {nextEvents.map((e) => {
-                const dateStr = String(e.date).slice(0, 10);
-                return (
-                  <div
-                    key={e.id}
-                    className="flex items-start gap-3 rounded-xl border border-[#EAE4DF] bg-[#FAF9F7]/70 px-3 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.02]"
-                  >
-                    <span className="mt-0.5 shrink-0 rounded-lg bg-[#F3E9EE] px-2.5 py-1 text-[13px] font-semibold text-[#713451] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
-                      {dateStr}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-medium text-[#241F25] dark:text-[#F6F1F4]">
-                        {e.title}
-                      </p>
-                      {e.place && <p className="muted truncate text-[14px]">{e.place}</p>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyBox icon={<Calendar size={19} />} />
-          )}
-        </Box>
-
-        {/* Activité récente */}
-        <Box className="xl:col-span-3" title="Activité récente" page="Notifications" go={go}>
-          {recentNotes.length ? (
-            <div className="space-y-2.5">
-              {recentNotes.map((n) => (
-                <div
-                  key={n.id}
-                  className="flex items-start gap-2.5 border-b border-[#EAE4DF] pb-2.5 last:border-b-0 last:pb-0 dark:border-white/[0.08]"
-                >
-                  <span
-                    className={`mt-2 size-2 shrink-0 rounded-full ${
-                      n.read ? 'bg-[#E6E0DB] dark:bg-white/20' : 'bg-[#713451] dark:bg-[#E8B4CB]'
-                    }`}
-                  />
-                  <p
-                    className={`text-[14.5px] leading-snug ${
-                      n.read ? 'muted' : 'font-medium text-[#241F25] dark:text-[#F6F1F4]'
-                    }`}
-                  >
-                    {n.message}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <EmptyBox />
-          )}
-        </Box>
-      </div>
-
-      {/* Ligne 3 : Graphique de progression + Devoirs à rendre */}
-      <div className="grid items-start gap-5 xl:grid-cols-12">
-        <Box
-          className="xl:col-span-7"
-          title="Graphique de progression"
-          subtitle="Échéances et événements par semaine"
-        >
-          <WeeklyProgressChart works={works} events={events} />
-        </Box>
-
-        <Box
-          className="xl:col-span-5"
-          title="Devoirs à rendre"
-          page={role !== 'ADMIN' ? 'Devoirs' : undefined}
-          go={go}
-        >
-          {tasks.length ? (
-            <div className="space-y-2.5">
-              {tasks.map((w) => {
-                const st = assignmentStatus(w);
-                return (
-                  <div
-                    key={w.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE4DF] bg-[#FAF9F7]/65 px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.02]"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-medium text-[#241F25] dark:text-[#F6F1F4]">
-                        {w.title}
-                      </p>
-                      <p className="muted text-[14px]">
-                        {w.course} · {String(w.due).slice(0, 10)}
-                      </p>
-                    </div>
-                    <span className={`badge shrink-0 ${statusTone(st)}`}>{t(st)}</span>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyBox />
-          )}
-        </Box>
-      </div>
-
-      {/* Ligne 4 : Statistiques des cours + Répartition des cours */}
-      <div className="grid items-start gap-5 xl:grid-cols-12">
+      {/* Deux visualisations utiles, sans widgets secondaires */}
+      <div className="grid items-stretch gap-5 xl:grid-cols-12">
         <Box
           className="xl:col-span-7"
           title="Statistiques des cours"
           subtitle={
-            !staff && mine.some((c) => pct[c.regId] != null)
-              ? 'Progression par cours'
-              : 'Capacité et inscriptions par cours'
+            !staff && progressValues.length
+              ? 'Votre progression dans les cours'
+              : 'Inscriptions et places disponibles'
           }
         >
           <CourseStatsChart staff={staff} courses={courses} pct={pct} />
         </Box>
-
         <Box
           className="xl:col-span-5"
           title="Répartition des cours"
-          subtitle="Terminés, actifs et en attente"
+          subtitle={staff ? 'État des cours de la plateforme' : 'État de vos inscriptions'}
         >
           <CourseDistributionChart staff={staff} courses={courses} />
         </Box>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EEDDE5] bg-gradient-to-r from-white to-[#FBF3F6] px-5 py-4 dark:border-white/10 dark:from-[#211921] dark:to-[#2B1B25]">
+        <div>
+          <p className="font-semibold text-[#3F0820] dark:text-[#F6DCE7]">
+            {admin ? 'Gérez votre plateforme simplement' : role === 'INSTRUCTOR' ? 'Pilotez vos formations' : 'Continuez votre apprentissage'}
+          </p>
+          <p className="muted mt-0.5 text-sm">
+            {admin ? 'Retrouvez les cours et les utilisateurs depuis la navigation.' : role === 'INSTRUCTOR' ? 'Accédez rapidement à vos cours et à vos étudiants.' : 'Retrouvez vos formations et suivez votre progression.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn-soft shrink-0"
+          onClick={() => go(admin ? 'Cours' : role === 'INSTRUCTOR' ? 'Mes cours' : 'Mes cours')}
+        >
+          {t(admin ? 'Cours' : 'Mes cours')}
+          <ArrowUpRight size={16} />
+        </button>
       </div>
     </div>
   );
