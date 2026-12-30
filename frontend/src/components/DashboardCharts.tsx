@@ -21,10 +21,10 @@ import {
 } from '@/components/ui/chart';
 import { lang, t } from '@/i18n';
 
-const BURGUNDY = '#590D2B';
+const BURGUNDY = '#570D2B';
 // Contraste naturel avec le bordeaux : sauge doux, lisible et contemporain.
-const ROSE = '#718B83';
-const PALE_ROSE = '#D3D1D2';
+const ROSE = '#C0567E';
+const PALE_ROSE = '#EBC3D2';
 
 function startOfWeek(d: Date) {
   const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -42,7 +42,7 @@ function toIsoDate(d: Date) {
 }
 
 const EmptyChart = () => (
-  <div className="flex h-[170px] items-center justify-center rounded-xl border border-dashed border-[#E6E0DB] px-4 text-center text-[15px] text-[#746B70] dark:border-white/12 dark:text-[#BDB3BC]">
+  <div className="flex h-[170px] items-center justify-center rounded-xl border border-dashed border-[#E6E0DB] px-4 text-center text-[15px] text-[#665E68] dark:border-white/12 dark:text-[#BDB3BC]">
     {t('Aucun élément disponible')}
   </div>
 );
@@ -272,10 +272,10 @@ export function CourseDistributionChart({
         </PieChart>
       </ChartContainer>
       <div className="pointer-events-none absolute inset-x-0 top-[45%] -translate-y-1/2 text-center">
-        <span className="font-editorial block text-2xl font-bold text-[#292329] dark:text-[#F6F1F4]">
+        <span className="font-editorial block text-2xl font-bold text-[#241F25] dark:text-[#F6F1F4]">
           {total}
         </span>
-        <span className="text-[13px] font-medium text-[#746B70] dark:text-[#BDB3BC]">
+        <span className="text-[13px] font-medium text-[#665E68] dark:text-[#BDB3BC]">
           {t('Total')}
         </span>
       </div>
