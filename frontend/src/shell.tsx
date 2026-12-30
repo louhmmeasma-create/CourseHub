@@ -19,6 +19,7 @@ import {
   Search,
   Menu,
   ChevronDown,
+  Library,
   PanelLeftClose,
   PanelLeftOpen,
   CheckCircle2,
@@ -100,16 +101,17 @@ export function menuForRole(role: string): [string, typeof Bell][] {
       ['Mes cours', BookOpen],
       ['Étudiants', Users],
       ['Devoirs', ClipboardList],
-      ['Tests', BrainCircuit],
       ['Certificats', Award],
+      ['Événements', CalendarDays],
       ['Notifications', Bell],
+      ['Paramètres', Settings],
     ];
   }
   return [
     ['Tableau de bord', LayoutDashboard],
     ['Mes cours', BookOpen],
+    ['Catalogue', Library],
     ['Devoirs', ClipboardList],
-    ['Tests', BrainCircuit],
     ['Certificats', Award],
     ['Événements', CalendarDays],
     ['Historique', History],

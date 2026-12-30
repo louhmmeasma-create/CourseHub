@@ -69,7 +69,7 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
               <h1 className="text-4xl font-bold tracking-tight">{t(reg ? 'Créer un compte' : forgot ? 'Mot de passe oublié' : reset ? 'Nouveau mot de passe' : 'Connexion')}</h1>
               <p className="text-[15px] text-[#570D2B]/70">{t(reg ? 'Rejoignez la communauté.' : forgot ? 'Recevez un lien par e-mail.' : reset ? 'Au moins 8 caractères.' : 'Heureux de vous revoir.')}</p>
             </header>
-            {info && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-center text-sm text-green-700">{info}</div>}
+            {info && <div role="status" className="rounded-xl border border-[#EBD3DE] bg-[#F6E8EF] px-4 py-3 text-center text-sm text-[#7B2147]">{info}</div>}
             {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-600">{error}</div>}
             <form onSubmit={submit} className="animate-fade-up space-y-4 [animation-delay:150ms]">
               {reg && <label className="block space-y-1 text-sm font-medium">{t('Nom complet')}<input name="name" required minLength={2} maxLength={80} autoComplete="name" placeholder="Jean Dupont" className={input} /></label>}

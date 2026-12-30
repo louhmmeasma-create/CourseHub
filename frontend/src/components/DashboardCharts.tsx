@@ -23,8 +23,8 @@ import { lang, t } from '@/i18n';
 
 const BURGUNDY = '#570D2B';
 // Contraste naturel avec le bordeaux : sauge doux, lisible et contemporain.
-const ROSE = '#829477';
-const PALE_ROSE = '#C8D2C1';
+const ROSE = '#718B83';
+const PALE_ROSE = '#C3D3CE';
 
 function startOfWeek(d: Date) {
   const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());

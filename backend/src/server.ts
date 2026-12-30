@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { db, bus, RegistrationFacade } from './facade.js';
 import { password as passwordRoutes } from './password.js';
 import { extra } from './extra.js';
+import { files } from './files.js';
 import { CourseBuilder, CoursePrototype, CourseData } from './patterns/creational.js';
 import { Group, Lesson, BaseOffer, Mentoring, PrioritySupport, Certificate, PdfRenderer, HtmlRenderer } from './patterns/structural.js';
 import { stateOf, LessonBased, ModuleWeighted, LessonIterator } from './patterns/behavioural.js';
@@ -70,6 +71,7 @@ app.delete('/api/users/:id', auth('ADMIN'), h(async (req, res) => {
 
 app.use('/api/auth', passwordRoutes);
 app.use('/api', extra(auth));
+app.use('/api', files(auth));
 
 app.get('/api/courses', auth(), h(async (_q, res) => {
   const { id, role } = res.locals.user;
@@ -86,7 +88,7 @@ app.get('/api/courses', auth(), h(async (_q, res) => {
   ));
 }));
 
-app.post('/api/courses', staff, h(async (req, res) => {
+app.post('/api/courses', auth('INSTRUCTOR'), h(async (req, res) => {
   const b = z.object({ title: z.string().min(3).max(120), type: z.enum(['ONLINE', 'INPERSON', 'HYBRID']), capacity: z.number().int().positive(),
     durationH: z.number().positive(), instructorId: z.number().optional(), mentoring: z.boolean().optional(), priority: z.boolean().optional() }).parse(req.body);
   const { id, role } = res.locals.user;
@@ -99,31 +101,37 @@ app.post('/api/courses', staff, h(async (req, res) => {
   await save(p); res.status(201).json({ ok: true });
 }));
 
-app.post('/api/courses/:id/duplicate', staff, h(async (req, res) => {
+app.post('/api/courses/:id/duplicate', auth('INSTRUCTOR'), h(async (req, res) => {
   const courseId = Number(req.params.id); await owns(res, courseId);
   const [c] = await db.query<any>('SELECT title "title", type "type", instructor_id "instructorId", capacity "capacity", duration_h "durationH", features "features" FROM courses WHERE id=:courseId', { courseId });
   await save(new CoursePrototype({ ...c, features: c.features?.split(', ') ?? [] } as CourseData).clone({ title: `${c.title} (copie)`.slice(0, 120) }));
   res.status(201).json({ ok: true });
 }));
 
-app.put('/api/courses/:id/publish', staff, h(async (req, res) => {
+app.put('/api/courses/:id/publish', auth('INSTRUCTOR'), h(async (req, res) => {
   const id = Number(req.params.id); await owns(res, id);
   await db.query('BEGIN publish_course(:id); END;', { id }); res.json({ ok: true });
 }));
 
 app.post('/api/registrations', auth('STUDENT'), h(async (req, res) => {
-  await new RegistrationFacade().register(res.locals.user.id, z.number().parse(req.body.courseId));
+  const courseId = z.number().parse(req.body.courseId);
+  await new RegistrationFacade().register(res.locals.user.id, courseId);
+  const [c] = await db.query<any>('SELECT instructor_id "i", title "title" FROM courses WHERE id=:courseId', { courseId });
+  if (c) await bus.publish({ userId: c.i, message: `Nouvelle demande d’inscription : ${c.title}` });
   res.status(201).json({ ok: true });
 }));
-app.get('/api/registrations', auth('ADMIN'), h(async (_q, res) => res.json(await db.query(
-  'SELECT r.id "id", u.name "student", c.title "course", r.status "status" FROM registrations r JOIN users u ON u.id=r.student_id JOIN courses c ON c.id=r.course_id ORDER BY r.id DESC'))));
+app.get('/api/registrations', auth('INSTRUCTOR'), h(async (_q, res) => res.json(await db.query(
+  'SELECT r.id "id", u.name "student", c.title "course", r.status "status" FROM registrations r JOIN users u ON u.id=r.student_id JOIN courses c ON c.id=r.course_id WHERE c.instructor_id=:me ORDER BY r.id DESC', { me: res.locals.user.id }))));
 
 app.put('/api/registrations/:id/:action', auth(), h(async (req, res) => {
   const action = z.enum(['approve', 'reject', 'cancel']).parse(req.params.action);
   const id = Number(req.params.id), me = res.locals.user;
   const studentId = await db.tx(async c => {
-    const r = (await c.execute<any>('SELECT status "status", student_id "studentId" FROM registrations WHERE id=:id FOR UPDATE', { id })).rows?.[0];
-    if (!r || (me.role !== 'ADMIN' && !(action === 'cancel' && r.studentId === me.id))) throw new Error('Accès refusé');
+    const r = (await c.execute<any>('SELECT r.status "status", r.student_id "studentId", c.instructor_id "instructorId" FROM registrations r JOIN courses c ON c.id=r.course_id WHERE r.id=:id FOR UPDATE OF r.status', { id })).rows?.[0];
+    const allowed = r && (action === 'cancel'
+      ? me.role === 'ADMIN' || r.studentId === me.id
+      : me.role === 'INSTRUCTOR' && r.instructorId === me.id);
+    if (!allowed) throw new Error('Accès refusé');
     await c.execute('UPDATE registrations SET status=:status WHERE id=:id', { status: stateOf(r.status)[action](), id });
     return r.studentId as number;
   });

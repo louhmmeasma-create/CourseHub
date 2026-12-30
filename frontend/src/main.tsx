@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import AuthPage from './AuthPage';
 import { t, lang, Lang } from './i18n';
+import { PdfUpload, PdfDownload, LessonFile } from './pdf';
 import { AnimatedList } from '@/components/ui/animated-list';
 import {
   Bell,
@@ -113,12 +114,12 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
     setCerts(await api('/certificates'));
     setCertRules(await api('/certificates/rules'));
     if (admin) {
-      setRegs(await api('/registrations'));
       setPending(await api('/users/pending'));
       setStudents(await api('/students'));
       setInstructors(await api('/instructors'));
       setUsers(await api('/accounts'));
     } else if (instructor) {
+      setRegs(await api('/registrations'));
       setStudents(await api('/students'));
     }
     setEvents(await api('/events'));
@@ -174,7 +175,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
 
   const handleSearch = (q: string) => {
     setQuery(q);
-    if (page === 'Utilisateurs' || (!admin && page === 'Étudiants')) return;
+    if (page === 'Utilisateurs' || page === 'Catalogue' || (!admin && page === 'Étudiants')) return;
     setPage(admin ? 'Cours' : 'Mes cours');
   };
 
@@ -189,7 +190,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
       : s;
 
   const PendingRequestsBlock = () => {
-    if (!admin || (!pending.length && !pendingRegs.length)) return null;
+    if (!staff || (!pending.length && !pendingRegs.length)) return null;
     return (
       <section className="card space-y-4 border-[#570D2B]/20">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -289,10 +290,10 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
         {!staff && ['CONFIRMED', 'COMPLETED'].includes(c.regStatus) && (
           <Btn tone="soft" onClick={() => showLessons(c.regId)}>{t('Voir les leçons')}</Btn>
         )}
-        {staff && (
+        {instructor && (
           <>
-            <Btn tone="soft" onClick={() => run(() => showPlan(c.id, c.title))}>{t('Leçons')}</Btn>
-            <Btn tone="gray" onClick={() => act(`/courses/${c.id}/duplicate`, 'POST')}>{t('Dupliquer')}</Btn>
+            {instructor && <><Btn tone="soft" onClick={() => run(() => showPlan(c.id, c.title))}>{t('Leçons')}</Btn>
+            <Btn tone="gray" onClick={() => act(`/courses/${c.id}/duplicate`, 'POST')}>{t('Dupliquer')}</Btn></>}
             {c.status === 'DRAFT' && <Btn tone="ok" onClick={() => run(async () => { await api(`/courses/${c.id}/publish`, 'PUT'); await load(); setInfo(t('Cours publié avec succès')); })}>{t('Publier')}</Btn>}
             <Btn tone="gray" onClick={() => { const title = prompt(t('Titre'), c.title); const capacity = title && prompt(t('Capacité'), '30'); if (title && capacity) act(`/courses/${c.id}`, 'PUT', { title, capacity }); }}>{t('Modifier')}</Btn>
             <Btn tone="danger" onClick={() => confirm(t('Supprimer') + ' ?') && act(`/courses/${c.id}`, 'DELETE')}>{t('Supprimer')}</Btn>
@@ -320,7 +321,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
   );
 
   return (
-    <div className="min-h-screen bg-[#FCFAFB] md:flex dark:bg-[#151115]">
+    <div className="app-bg min-h-screen md:flex" style={localStorage.getItem(`azule-bg-${user.id}`) ? { '--app-bg': `url(${localStorage.getItem(`azule-bg-${user.id}`)})` } as Record<string, string> : undefined}>
       {mobile && <div className="fixed inset-0 z-30 bg-[#241F25]/40 backdrop-blur-[1px] md:hidden" onClick={() => setMobile(false)} />}
       <Sidebar
         page={page}
@@ -360,7 +361,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
           </div>
         )}
         {info && (
-          <p role="status" className="card border-[#D0ECD9] bg-[#E4F4EA]/80 text-[15px] font-medium text-[#195C32] dark:border-[#23422E] dark:bg-[#1B3324]/60 dark:text-[#96E2B1]">
+          <p role="status" className="card border-[#EBD3DE] bg-[#F6E8EF]/80 text-[15px] font-medium text-[#7B2147] dark:border-[#23422E] dark:bg-[#381E2C]/60 dark:text-[#E8B4CB]">
             {info}
           </p>
         )}
@@ -384,16 +385,16 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
           </div>
         )}
 
-        {(page === 'Cours' || page === 'Mes cours') && (
+        {(page === 'Cours' || page === 'Mes cours' || page === 'Catalogue') && (
           <div className="space-y-6">
             {staff ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-editorial text-[22px] font-semibold">{t(admin ? 'Cours' : 'Mes cours')}</h2>
-                    <p className="muted mt-1 text-sm">Gérez les formations et leurs formateurs.</p>
+                    <p className="muted mt-1 text-sm">{admin ? t('Consultation des cours de la plateforme.') : t('Gérez vos formations.')}</p>
                   </div>
-                  <Btn onClick={() => setCourseModal(true)}><span className="inline-flex items-center gap-2">＋ {t('Ajouter un cours')}</span></Btn>
+                  {instructor && <Btn onClick={() => setCourseModal(true)}><span className="inline-flex items-center gap-2">＋ {t('Ajouter un cours')}</span></Btn>}
                 </div>
                 <section className="course-overview grid gap-3 sm:grid-cols-3" aria-label={t('Aperçu des cours')}>
                   <div className="course-metric">
@@ -418,6 +419,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
               </>
             ) : (
               <>
+                {page !== 'Catalogue' ? (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="font-editorial text-[22px] font-semibold">{t('Mes formations')}</h2>
@@ -429,14 +431,13 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                     {foundMine.length ? foundMine.map(renderCourseCard) : <div className="card col-span-full">{empty}</div>}
                   </div>
                 </div>
-
-                {foundCatalog.length > 0 && (
-                  <div className="space-y-4">
-                    <h2 className="font-editorial text-[20px] font-semibold">{t('Catalogue des cours disponibles')}</h2>
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {foundCatalog.map(renderCourseCard)}
-                    </div>
+                ) : (
+                <div className="space-y-4">
+                  <h2 className="font-editorial text-[22px] font-semibold">{t('Catalogue des cours disponibles')}</h2>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {foundCatalog.length ? foundCatalog.map(renderCourseCard) : <div className="card col-span-full">{empty}</div>}
                   </div>
+                </div>
                 )}
               </>
             )}
@@ -451,8 +452,9 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                   {open.lessons.map((l: any) => (
                     <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-[15px]">
                       <span><b className="text-[#570D2B] dark:text-[#E8B4CB]">{l.module}</b> : {l.title}</span>
+                      <LessonFile id={l.id} token={token} />
                       {l.done ? (
-                        <span className="badge bg-[#E4F4EA] text-[#195C32] dark:bg-[#1B3324] dark:text-[#96E2B1]">{t('Terminée')}</span>
+                        <span className="badge bg-[#F6E8EF] text-[#7B2147] dark:bg-[#381E2C] dark:text-[#E8B4CB]">{t('Terminée')}</span>
                       ) : !staff && (
                         <Btn tone="soft" onClick={() => run(async () => { await api(`/progress/${open.id}/lessons/${l.id}`, 'PUT'); await load(); await showLessons(open.id); })}>
                           {t('Terminer')}
@@ -471,6 +473,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                   {plan.rows.length ? plan.rows.map(l => (
                     <div key={l.id} className="row items-center">
                       <span><b>{l.module}</b> : {l.title}</span>
+                      <LessonFile id={l.id} token={token} edit />
                       <Btn tone="danger" onClick={() => confirm(t('Supprimer') + ' ?') && run(async () => { await api(`/courses/${plan.id}/lessons/${l.id}`, 'DELETE'); await showPlan(plan.id, plan.title); })}>
                         {t('Supprimer')}
                       </Btn>
@@ -520,7 +523,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
         {(page === 'Devoirs' || page === 'Tests') && (
           <div className="space-y-4">
             <h2 className="font-editorial text-[22px] font-semibold">{t(page)}</h2>
-            {works.filter(w => w.kind === (page === 'Tests' ? 'TEST' : 'TASK')).map(w => (
+            {works.map(w => (
               <div className="card space-y-3" key={w.id}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -542,10 +545,15 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                     <Btn type="submit">{t('Rendre')}</Btn>
                   </form>
                 ))}
+                {!staff && <div className="flex flex-wrap items-center gap-3">
+                  {w.grade == null && <PdfUpload id={w.id} token={token} done={() => run(load)} />}
+                  {w.answer && <PdfDownload id={w.id} student={user.id} token={token} />}
+                </div>}
                 {staff && <Btn tone="soft" onClick={() => run(async () => setSubs({ id: w.id, rows: await api(`/assignments/${w.id}/submissions`) }))}>{t('Voir les rendus')}</Btn>}
                 {subs?.id === w.id && (subs!.rows.length ? subs!.rows.map(s => (
                   <form key={s.studentId} className="space-y-2.5 border-t border-[#F0E4EA] pt-3 dark:border-white/[0.08]" onSubmit={submit(`/assignments/${w.id}/grade/${s.studentId}`, 'PUT')}>
                     <p className="text-[15px]"><b>{s.student}</b> : {s.answer}</p>
+                    {page === 'Devoirs' && <PdfDownload id={w.id} student={s.studentId} token={token} />}
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <input name="grade" type="number" min={0} max={20} step="0.25" required defaultValue={s.grade ?? ''} placeholder={t('Note')} />
                       <input name="feedback" defaultValue={s.feedback ?? ''} placeholder={t('Commentaire')} />
@@ -555,7 +563,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                 )) : empty)}
               </div>
             ))}
-            {!works.some(w => w.kind === (page === 'Tests' ? 'TEST' : 'TASK')) && <div className="card">{empty}</div>}
+            {!works.length && <div className="card">{empty}</div>}
             {staff && (
               <form className="card max-w-md space-y-3" onSubmit={submit('/assignments', 'POST')}>
                 <h3 className="font-editorial text-[20px] font-semibold">{t('Ajouter')}</h3>
@@ -625,7 +633,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                           {t('Télécharger le PDF')}
                         </Btn>
                       )}
-                      {staff && c.certStatus !== 'ISSUED' && c.eligible && (
+                      {instructor && c.certStatus !== 'ISSUED' && c.eligible && (
                         <Btn tone="ok" onClick={() => act(`/certificates/${c.regId}/validate`, 'POST')}>
                           <CheckCircle2 size={16} />
                           {t('Valider l’éligibilité')}
@@ -647,6 +655,12 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
               </span>
               <h2 className="font-editorial text-[22px] font-semibold">{t('Événements')}</h2>
             </div>
+            {instructor && <form className="card grid gap-3 sm:grid-cols-4" onSubmit={submit('/events', 'POST')}>
+              <input name="title" required minLength={2} aria-label={t('Titre')} placeholder={t('Titre')} />
+              <input name="date" type="date" required aria-label="Date" />
+              <input name="place" aria-label={t('Lieu')} placeholder={t('Lieu')} />
+              <Btn type="submit">{t('Ajouter')}</Btn>
+            </form>}
             {events.length ? events.map(v => (
               <div className="card flex flex-wrap items-center gap-3" key={v.id}>
                 <span className="rounded-xl bg-[#F6E8EF] px-3 py-1.5 text-[13.5px] font-semibold text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
@@ -850,7 +864,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                 </form>
               </div>
               <div className="settings-divider" />
-              <form className="settings-section settings-form" onSubmit={submit('/me/password', 'PUT')}>
+              <form className="settings-section settings-form" onSubmit={e => { const b = form(e), el = e.currentTarget; if (b.next !== b.confirm) { setError(t('Les mots de passe ne correspondent pas')); return; } run(async () => { await api('/me/password', 'PUT', { current: b.current, next: b.next }); el.reset(); setInfo(t('Mot de passe modifié')); }); }}>
                 <div className="settings-section-heading">
                   <div>
                     <h3>{t('Sécurité')}</h3>
@@ -860,9 +874,33 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                 <div className="settings-password-grid">
                   <label className="settings-field"><span>{t('Mot de passe actuel')}</span><input name="current" type="password" required placeholder={t('Mot de passe actuel')} /></label>
                   <label className="settings-field"><span>{t('Nouveau mot de passe')}</span><input name="next" type="password" required minLength={8} placeholder={t('Nouveau mot de passe')} /></label>
+                  <label className="settings-field"><span>{t('Confirmer le mot de passe')}</span><input name="confirm" type="password" required minLength={8} placeholder={t('Confirmer le mot de passe')} /></label>
                 </div>
                 <div><Btn type="submit">{t('Enregistrer')}</Btn></div>
               </form>
+            </div>
+
+            <div className="settings-surface">
+              <div className="settings-section settings-form">
+                <div className="settings-section-heading"><div><h3>{t('Arrière-plan')}</h3><p>{t('Choisissez une image de fond.')}</p></div></div>
+                <div className="flex flex-wrap gap-3">
+                  <label className="btn-soft cursor-pointer">{t('Choisir une image')}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={e => {
+                    const input = e.target, file = input.files?.[0], key = `azule-bg-${user.id}`;
+                    if (!file) return;
+                    run(async () => {
+                      try {
+                        const img = await createImageBitmap(file), k = Math.min(1, 1920 / img.width), c = document.createElement('canvas');
+                        c.width = img.width * k; c.height = img.height * k;
+                        c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+                        localStorage.setItem(key, c.toDataURL('image/jpeg', 0.82));
+                        setInfo(t('Arrière-plan modifié'));
+                      } catch { throw new Error(t('Image illisible ou trop lourde.')); }
+                      finally { input.value = ''; }
+                    });
+                  }} /></label>
+                  <Btn onClick={() => { localStorage.removeItem(`azule-bg-${user.id}`); setInfo(t('Arrière-plan par défaut rétabli')); }}>{t('Image par défaut')}</Btn>
+                </div>
+              </div>
             </div>
 
             {admin && (
@@ -930,7 +968,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                             {c.certStatus === 'REVOKED' && (
                               <Btn tone="ok" onClick={() => act(`/certificates/${c.certId}/status`, 'PUT', { status: 'ISSUED' })}>{t('Rétablir')}</Btn>
                             )}
-                            {!c.certStatus && c.eligible && (
+                            {instructor && !c.certStatus && c.eligible && (
                               <Btn tone="ok" onClick={() => act(`/certificates/${c.regId}/validate`, 'POST')}>{t('Valider l’éligibilité')}</Btn>
                             )}
                           </div>

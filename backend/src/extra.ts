@@ -29,16 +29,16 @@ export function extra(auth: Guard) {
   r.get('/events', auth(), h(async (_q, res) => res.json(await db.query(
     `SELECT id "id", title "title", TO_CHAR(event_date,'YYYY-MM-DD') "date", place "place" FROM events ORDER BY event_date`))));
   const Event = z.object({ title: z.string().trim().min(2).max(120), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), place: z.string().max(120).default('') });
-  r.post('/events', staff, h(async (q, res) => {
+  r.post('/events', auth('INSTRUCTOR'), h(async (q, res) => {
     await db.query(`INSERT INTO events(title,event_date,place) VALUES(:title,TO_DATE(:day,'YYYY-MM-DD'),:place)`, (({ date, ...e }) => ({ ...e, day: date }))(Event.parse(q.body)));
     res.json({ ok: true });
   }));
-  r.put('/events/:id', staff, h(async (q, res) => {
+  r.put('/events/:id', auth('INSTRUCTOR'), h(async (q, res) => {
     const { date, ...e } = Event.parse(q.body);
     await db.query(`UPDATE events SET title=:title, event_date=TO_DATE(:day,'YYYY-MM-DD'), place=:place WHERE id=:id`, { ...e, day: date, id: Number(q.params.id) });
     res.json({ ok: true });
   }));
-  r.delete('/events/:id', staff, h(async (q, res) => { await db.query('DELETE FROM events WHERE id=:id', { id: Number(q.params.id) }); res.json({ ok: true }); }));
+  r.delete('/events/:id', auth('INSTRUCTOR'), h(async (q, res) => { await db.query('DELETE FROM events WHERE id=:id', { id: Number(q.params.id) }); res.json({ ok: true }); }));
 
   r.get('/assignments', auth(), h(async (_q, res) => {
     const { id: me, role } = res.locals.user;
@@ -49,7 +49,7 @@ export function extra(auth: Guard) {
     const mine = role === 'ADMIN' ? {} : { me };
     res.json(await db.query(`${base} FROM assignments a JOIN courses c ON c.id=a.course_id ${role === 'ADMIN' ? '' : 'WHERE c.instructor_id=:me'} ORDER BY a.due_date`, mine));
   }));
-  r.post('/assignments', staff, h(async (q, res) => {
+  r.post('/assignments', auth('INSTRUCTOR'), h(async (q, res) => {
     const b = z.object({ courseId: z.coerce.number(), title: z.string().trim().min(2).max(120), instructions: z.string().max(1000).default(''),
       kind: z.enum(['TASK', 'TEST']), due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(q.body);
     await owns(res, b.courseId);
@@ -76,7 +76,7 @@ export function extra(auth: Guard) {
     res.json(await db.query(`SELECT s.student_id "studentId", u.name "student", s.answer "answer", s.grade "grade", s.feedback "feedback"
       FROM submissions s JOIN users u ON u.id=s.student_id WHERE s.assignment_id=:id ORDER BY u.name`, { id }));
   }));
-  r.put('/assignments/:id/grade/:studentId', staff, h(async (q, res) => {
+  r.put('/assignments/:id/grade/:studentId', auth('INSTRUCTOR'), h(async (q, res) => {
     const id = Number(q.params.id), studentId = Number(q.params.studentId);
     const b = z.object({ grade: z.coerce.number().min(0).max(20), feedback: z.string().max(500).default('') }).parse(q.body);
     const [a] = await db.query<any>('SELECT course_id "c", title "t" FROM assignments WHERE id=:id', { id });
@@ -86,12 +86,12 @@ export function extra(auth: Guard) {
     res.json({ ok: true });
   }));
 
-  r.put('/courses/:id', staff, h(async (q, res) => {
+  r.put('/courses/:id', auth('INSTRUCTOR'), h(async (q, res) => {
     const id = Number(q.params.id); await owns(res, id);
     const b = z.object({ title: z.string().trim().min(3).max(120), capacity: z.coerce.number().int().positive() }).parse(q.body);
     await db.query('UPDATE courses SET title=:title, capacity=:capacity WHERE id=:id', { ...b, id }); res.json({ ok: true });
   }));
-  r.delete('/courses/:id', staff, h(async (q, res) => {
+  r.delete('/courses/:id', auth('INSTRUCTOR'), h(async (q, res) => {
     const id = Number(q.params.id); await owns(res, id);
     const [n] = await db.query<any>('SELECT COUNT(*) "n" FROM registrations WHERE course_id=:id', { id });
     if (n.n) throw new Error('Impossible : ce cours a des inscriptions');
@@ -102,13 +102,13 @@ export function extra(auth: Guard) {
     const id = Number(q.params.id); await owns(res, id);
     res.json(await db.query('SELECT id "id", module_name "module", title "title" FROM lessons WHERE course_id=:id ORDER BY id', { id }));
   }));
-  r.post('/courses/:id/lessons', staff, h(async (q, res) => {
+  r.post('/courses/:id/lessons', auth('INSTRUCTOR'), h(async (q, res) => {
     const id = Number(q.params.id); await owns(res, id);
     const b = z.object({ module: z.string().trim().min(2).max(100), title: z.string().trim().min(2).max(120) }).parse(q.body);
     await db.query('INSERT INTO lessons(course_id,module_name,title) VALUES(:id,:moduleName,:title)', { id, moduleName: b.module, title: b.title });
     res.json({ ok: true });
   }));
-  r.delete('/courses/:id/lessons/:lessonId', staff, h(async (q, res) => {
+  r.delete('/courses/:id/lessons/:lessonId', auth('INSTRUCTOR'), h(async (q, res) => {
     const id = Number(q.params.id), lessonId = Number(q.params.lessonId); await owns(res, id);
     const [n] = await db.query<any>(`SELECT COUNT(*) "n" FROM registrations WHERE course_id=:id AND status IN('CONFIRMED','COMPLETED')`, { id });
     if (n.n) throw new Error('Impossible : des étudiants suivent déjà ce cours');
@@ -233,7 +233,7 @@ export function extra(auth: Guard) {
     }));
   }));
 
-  r.post('/certificates/:regId/validate', staff, h(async (q, res) => {
+  r.post('/certificates/:regId/validate', auth('INSTRUCTOR'), h(async (q, res) => {
     const regId = Number(q.params.regId);
     const { id: me } = res.locals.user;
     const [rRow] = await db.query<any>(

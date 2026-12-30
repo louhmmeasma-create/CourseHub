@@ -45,7 +45,7 @@
   }
 
   .btn-ok {
-    @apply bg-[#E4F4EA] text-[#195C32] shadow-none hover:bg-[#D0ECD9] dark:bg-[#1B3324] dark:text-[#96E2B1] dark:hover:bg-[#23422E];
+    @apply bg-[#F6E8EF] text-[#7B2147] shadow-none hover:bg-[#EBD3DE] dark:bg-[#381E2C] dark:text-[#E8B4CB] dark:hover:bg-[#492739];
   }
 
   .btn-danger {
@@ -145,7 +145,7 @@ body { background-image: radial-gradient(70rem 30rem at 0% 0%, rgba(181,43,96,.0
 .azule-side [aria-pressed] > span.rounded-full { background-color: rgba(255,255,255,.28); }
 .azule-side [aria-pressed] > span.rounded-full > span { background: #fff; }
 .btn:hover { transform: translateY(-1px); }
-.badge-PUBLISHED { background: #E4F4EA; color: #195C32; }
+.badge-PUBLISHED { background: #F6E8EF; color: #7B2147; }
 .badge-DRAFT { background: #F6E8EF; color: #B52B60; }
 .badge-COMPLETED, .badge-CANCELLED { background: #EDEBEE; color: #4A434B; }
 
@@ -187,8 +187,8 @@ body { background-image: radial-gradient(70rem 30rem at 0% 0%, rgba(181,43,96,.0
 .dark .dashboard-stat-card:hover { border-color: rgba(232,180,203,.32); }
 
 /* Les graphiques du dashboard associent le bordeaux à un vert sauge doux. */
-.chart-sage-accent { color: #829477; }
-.dark .chart-sage-accent { color: #B8C7AA; }
+.chart-sage-accent { color: #718B83; }
+.dark .chart-sage-accent { color: #E8B4CB; }
 
 /* Settings page: one unified surface with clear sections, not a stack of cards. */
 .settings-surface {
@@ -225,32 +225,50 @@ body { background-image: radial-gradient(70rem 30rem at 0% 0%, rgba(181,43,96,.0
   .settings-password-grid { grid-template-columns: 1fr; }
 }
 
-/* Cadres des cartes uniquement : vert lumineux discret. Les fonds et le reste de la palette restent inchangés. */
-.card {
-  border: 1px solid #A8C98F;
-  box-shadow: 0 0 0 1px rgba(168, 201, 143, .12), 0 5px 18px rgba(87, 13, 43, .055);
+/* Cadre unique, rose lumineux, pour toutes les cartes */
+.card, .dashboard-stat-card, .course-metric, .settings-surface { border: 1px solid #E3A6BD; box-shadow: 0 0 0 3px rgba(227,166,189,.16), 0 8px 28px rgba(181,43,96,.10); }
+.card:hover, .dashboard-stat-card:hover, .course-metric:hover { border-color: #C96A8F; box-shadow: 0 0 0 4px rgba(227,166,189,.26), 0 12px 32px rgba(181,43,96,.15); }
+.dark .card, .dark .dashboard-stat-card, .dark .course-metric, .dark .settings-surface { border-color: #9A5573; box-shadow: 0 0 14px rgba(217,140,176,.20); }
+
+/* Aération : largeur maîtrisée et espacements réguliers */
+main { width: 100%; max-width: 1440px; margin-inline: auto; }
+main > * + * { margin-top: 1.75rem !important; }
+main .grid.gap-3, main .grid.gap-4, main .grid.gap-5, main .grid.gap-6 { gap: 1.5rem; }
+.card { padding: 1.5rem; }
+
+/* Cartes statistiques de la page Cours */
+.course-metric { display: flex; flex-direction: column; gap: 4px; padding: 1.25rem 1.5rem; border-radius: 18px; background: rgba(255,255,255,.93); }
+.course-metric > :nth-child(2) { font-size: 2.25rem; line-height: 1.1; color: #570D2B; }
+.course-metric-label { font-weight: 600; }
+.course-metric-note { font-size: 13.5px; color: #665E68; }
+.dark .course-metric { background: #1E191E; }
+.dark .course-metric > :nth-child(2) { color: #E8B4CB; }
+.dark .course-metric-note { color: #BDB3BC; }
+
+/* Fond illustré, uniquement après la connexion */
+.app-bg { isolation: isolate; }
+.app-bg::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)), var(--app-bg, url('/app-bg.jpg')) center / cover no-repeat; }
+.dark .app-bg::before { background-image: linear-gradient(rgba(21,17,21,.91), rgba(21,17,21,.91)), var(--app-bg, url('/app-bg.jpg')); }
+.app-bg .muted { color: #4B3A42; }
+.dark .app-bg .muted { color: #BDB3BC; }
+
+/* Cadres des cartes : vert eucalyptus */
+.card, .dashboard-stat-card, .course-metric, .settings-surface,
+.dark .card, .dark .dashboard-stat-card, .dark .course-metric, .dark .settings-surface {
+  border-color: #718B83;
+  box-shadow: 0 0 0 3px rgba(113,139,131,.14), 0 8px 24px rgba(72,19,41,.08);
 }
-.card:hover {
-  border-color: #BFE5A2;
-  box-shadow: 0 0 0 2px rgba(191, 229, 162, .20), 0 9px 24px rgba(87, 13, 43, .085);
+.card:hover, .dashboard-stat-card:hover, .course-metric:hover,
+.dark .card:hover, .dark .dashboard-stat-card:hover, .dark .course-metric:hover {
+  border-color: #5C756D;
+  box-shadow: 0 0 0 4px rgba(113,139,131,.24), 0 12px 30px rgba(72,19,41,.12);
 }
-.dark .card {
-  border-color: #91B978;
-  box-shadow: 0 0 0 1px rgba(145, 185, 120, .12), 0 5px 18px rgba(0, 0, 0, .20);
-}
-.dark .card:hover {
-  border-color: #B7E39B;
-  box-shadow: 0 0 0 2px rgba(183, 227, 155, .18), 0 9px 24px rgba(0, 0, 0, .25);
-}
-.dashboard-stat-card, .course-metric {
-  border-color: #A8C98F;
-}
-.dashboard-stat-card:hover, .course-metric:hover {
-  border-color: #BFE5A2;
-}
-.dark .dashboard-stat-card, .dark .course-metric {
-  border-color: #91B978;
-}
-.dark .dashboard-stat-card:hover, .dark .course-metric:hover {
-  border-color: #B7E39B;
+.dashboard-stat-card::before { background: #718B83; }
+
+/* Cadres champagne doré */
+.card, .dashboard-stat-card, .course-metric, .settings-surface,
+.card:hover, .dashboard-stat-card:hover, .course-metric:hover,
+.dark .card, .dark .dashboard-stat-card, .dark .course-metric, .dark .settings-surface {
+  border-color: #D9C3A5;
+  box-shadow: 0 8px 24px rgba(72, 19, 41, .08);
 }
