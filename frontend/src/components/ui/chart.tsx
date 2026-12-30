@@ -138,7 +138,7 @@ export const ChartTooltipContent = React.forwardRef<
       <div
         ref={ref}
         className={cn(
-          'grid min-w-[9.5rem] items-start gap-2 rounded-xl border border-[#EAE4DF] bg-white/95 px-3.5 py-2.5 text-sm text-[#241F25] shadow-[0_10px_28px_rgba(36,31,37,0.10)] backdrop-blur-sm dark:border-white/12 dark:bg-[#231D23]/95 dark:text-[#F6F1F4]',
+          'grid min-w-[9.5rem] items-start gap-2 rounded-xl border border-[#EAE4DF] bg-white/95 px-3.5 py-2.5 text-sm text-[#292329] shadow-[0_10px_28px_rgba(36,31,37,0.10)] backdrop-blur-sm dark:border-white/12 dark:bg-[#231D23]/95 dark:text-[#F6F1F4]',
           className
         )}
       >
@@ -186,12 +186,12 @@ export const ChartTooltipContent = React.forwardRef<
                     <div className={cn('flex flex-1 justify-between gap-4 leading-none', nestLabel ? 'items-end' : 'items-center')}>
                       <div className="grid gap-1">
                         {nestLabel ? tooltipLabel : null}
-                        <span className="text-[#665E68] dark:text-[#BDB3BC]">
+                        <span className="text-[#746B70] dark:text-[#BDB3BC]">
                           {itemConfig?.label || item.name}
                         </span>
                       </div>
                       {item.value !== undefined && (
-                        <span className="font-mono font-semibold tabular-nums text-[#241F25] dark:text-[#F6F1F4]">
+                        <span className="font-mono font-semibold tabular-nums text-[#292329] dark:text-[#F6F1F4]">
                           {item.value.toLocaleString()}
                         </span>
                       )}

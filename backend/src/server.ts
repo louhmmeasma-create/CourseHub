@@ -57,13 +57,21 @@ app.post('/api/auth/register', h(async (req, res) => {
     if (e.errorNum === 1) return res.status(409).json({ error: 'Cet e-mail est déjà utilisé' });
     throw e;
   }
+  for (const a of await db.query<any>(`SELECT id "id" FROM users WHERE role='ADMIN'`))
+    await bus.publish({ userId: a.id, message: `Nouveau compte à valider : ${b.name}` });
   res.status(201).json({ pending: true });
 }));
 
 app.get('/api/users/pending', auth('ADMIN'), h(async (_q, res) => res.json(await db.query(
   `SELECT id "id", name "name", email "email", role "role" FROM users WHERE status='PENDING' ORDER BY id`))));
 app.put('/api/users/:id/approve', auth('ADMIN'), h(async (req, res) => {
-  await db.query(`UPDATE users SET status='APPROVED' WHERE id=:id AND status='PENDING'`, { id: Number(req.params.id) }); res.json({ ok: true });
+  const id = Number(req.params.id);
+  const [u] = await db.query<any>(`SELECT id "id" FROM users WHERE id=:id AND status='PENDING'`, { id });
+  if (u) {
+    await db.query(`UPDATE users SET status='APPROVED' WHERE id=:id`, { id });
+    await bus.publish({ userId: id, message: 'Votre compte a été approuvé' });
+  }
+  res.json({ ok: true });
 }));
 app.delete('/api/users/:id', auth('ADMIN'), h(async (req, res) => {
   await db.query(`DELETE FROM users WHERE id=:id AND status='PENDING'`, { id: Number(req.params.id) }); res.json({ ok: true });

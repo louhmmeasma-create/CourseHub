@@ -15,7 +15,7 @@ export function files(auth: Guard) {
     await db.tx(async c => {
       const ok = await c.execute(`SELECT 1 FROM assignments a JOIN registrations g ON g.course_id=a.course_id
         LEFT JOIN submissions s ON s.assignment_id=a.id AND s.student_id=g.student_id
-        WHERE a.id=:id AND g.student_id=:me AND g.status='CONFIRMED' AND a.due_date>=TRUNC(SYSDATE) AND s.grade IS NULL`, p);
+        WHERE a.id=:id AND g.student_id=:me AND g.status IN('CONFIRMED','COMPLETED') AND a.due_date>=TRUNC(SYSDATE) AND s.grade IS NULL`, p);
       if (!ok.rows?.length) throw new Error('Rendu impossible (date limite, inscription ou devoir déjà noté)');
       await c.execute(`MERGE INTO submissions s USING dual ON (s.assignment_id=:id AND s.student_id=:me)
         WHEN NOT MATCHED THEN INSERT(assignment_id,student_id,answer) VALUES(:id,:me,'Fichier PDF joint')`, p);
@@ -62,6 +62,20 @@ export function files(auth: Guard) {
       { id }, { fetchInfo: { data: { type: oracledb.BUFFER } } })).rows?.[0]);
     if (!file) return res.status(404).json({ error: 'Aucun fichier' });
     res.attachment(file.name).type('application/pdf').send(file.data);
+  }));
+  // Photo de profil de l'étudiant, visible par le formateur du cours demandé
+  r.put('/me/photo', auth('STUDENT'), h(async (q, res) => {
+    const photo = String(q.body?.photo ?? '');
+    if (photo.length > 90000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo)) throw new Error('Image invalide');
+    await db.query('UPDATE users SET photo=:photo WHERE id=:me', { photo, me: res.locals.user.id });
+    res.json({ ok: true });
+  }));
+  r.get('/registrations/:id/photo', auth('INSTRUCTOR'), h(async (q, res) => {
+    const row = await db.tx(async c => (await c.execute<any>(`SELECT u.photo "photo" FROM registrations g JOIN users u ON u.id=g.student_id
+      JOIN courses c ON c.id=g.course_id WHERE g.id=:id AND c.instructor_id=:me`, { id: Number(q.params.id), me: res.locals.user.id },
+      { fetchInfo: { photo: { type: oracledb.STRING } } })).rows?.[0]);
+    if (!row) return res.status(403).json({ error: 'Accès refusé' });
+    res.json({ photo: row.photo });
   }));
   return r;
 }

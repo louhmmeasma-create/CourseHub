@@ -62,7 +62,7 @@ export function extra(auth: Guard) {
     const p = { id: Number(q.params.id), me: res.locals.user.id };
     const answer = z.string().trim().min(1).max(2000).parse(q.body.answer);
     const [ok] = await db.query<any>(`SELECT 1 "x" FROM assignments a JOIN registrations g ON g.course_id=a.course_id
-      WHERE a.id=:id AND g.student_id=:me AND g.status='CONFIRMED' AND a.due_date>=TRUNC(SYSDATE)`, p);
+      WHERE a.id=:id AND g.student_id=:me AND g.status IN('CONFIRMED','COMPLETED') AND a.due_date>=TRUNC(SYSDATE)`, p);
     if (!ok) throw new Error('Rendu impossible (date limite ou inscription)');
     await db.query(`MERGE INTO submissions s USING dual ON (s.assignment_id=:id AND s.student_id=:me)
       WHEN MATCHED THEN UPDATE SET answer=:answer WHERE grade IS NULL
@@ -248,6 +248,8 @@ export function extra(auth: Guard) {
     );
     if (!rRow) throw new Error('Inscription introuvable');
     await owns(res, rRow.courseId);
+    const [old] = await db.query<any>('SELECT status "status" FROM certificates WHERE registration_id=:regId', { regId });
+    if (old?.status === 'REVOKED') throw new Error('Certificat révoqué par l’administrateur');
     if (!['CONFIRMED', 'COMPLETED'].includes(rRow.regStatus)) throw new Error('Inscription non active');
 
     const rules = await getCertRules();
@@ -279,6 +281,25 @@ export function extra(auth: Guard) {
     const { status } = z.object({ status: z.enum(['ISSUED', 'REVOKED']) }).parse(q.body);
     await db.query('UPDATE certificates SET status=:status WHERE id=:id', { status, id });
     res.json({ ok: true });
+  }));
+
+  // Profil de l'étudiant (établissement, niveau, présentation)
+  const fields = `u.school "school", u.study_level "studyLevel", u.bio "bio"`;
+  r.get('/me/profile', auth('STUDENT'), h(async (_q, res) => {
+    const [p] = await db.query(`SELECT ${fields} FROM users u WHERE u.id=:me`, { me: res.locals.user.id });
+    res.json(p ?? {});
+  }));
+  r.put('/me/profile', auth('STUDENT'), h(async (q, res) => {
+    const b = z.object({ school: z.string().trim().max(120), studyLevel: z.string().trim().max(60), bio: z.string().trim().max(500) }).parse(q.body);
+    await db.query('UPDATE users SET school=:school, study_level=:studyLevel, bio=:bio WHERE id=:me', { ...b, me: res.locals.user.id });
+    res.json({ ok: true });
+  }));
+  // Lisible seulement par le formateur du cours demandé
+  r.get('/registrations/:id/profile', auth('INSTRUCTOR'), h(async (q, res) => {
+    const [p] = await db.query(`SELECT ${fields} FROM registrations g JOIN users u ON u.id=g.student_id JOIN courses c ON c.id=g.course_id
+      WHERE g.id=:id AND c.instructor_id=:me`, { id: Number(q.params.id), me: res.locals.user.id });
+    if (!p) return res.status(403).json({ error: 'Accès refusé' });
+    res.json(p);
   }));
 
   r.put('/me', auth(), h(async (q, res) => {

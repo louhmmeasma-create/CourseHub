@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { t } from './i18n';
+import { FileText, Paperclip } from 'lucide-react';
 
 const url = (id: number, student: number) => `/api/assignments/${id}/file/${student}`;
 
@@ -49,8 +50,8 @@ export function LessonFile({ id, token, edit }: { id: number; token: string; edi
     setMsg(r?.ok ? 'PDF envoyé' : 'Envoi impossible');
   };
   return <span className="flex flex-wrap items-center gap-3">
-    <button type="button" className="link" onClick={get}>{t('Support PDF')}</button>
-    {edit && <label className="link">{t('Joindre un PDF')}<input type="file" accept="application/pdf" className="sr-only" onChange={e => { send(e.target.files?.[0]); e.target.value = ''; }} /></label>}
+    <button type="button" className="link" onClick={get}>{edit ? <FileText size={18} aria-label="PDF" /> : t('Support PDF')}</button>
+    {edit && <label className="link"><Paperclip size={18} aria-label={t('Joindre')} /><input type="file" accept="application/pdf" className="sr-only" onChange={e => { send(e.target.files?.[0]); e.target.value = ''; }} /></label>}
     {msg && <span role="status" className="muted text-sm">{t(msg)}</span>}
   </span>;
 }
