@@ -1,9 +1,13 @@
 import { useEffect, useState, FormEvent, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createPortal } from 'react-dom';
+import { FileUp, FileCheck } from 'lucide-react';
 import './index.css';
 import AuthPage from './AuthPage';
 import { t, lang, Lang } from './i18n';
 import { PdfUpload, PdfDownload, LessonFile } from './pdf';
+import Chat from './Chat';
+import Progress from './Progress';
 import { AnimatedList } from '@/components/ui/animated-list';
 import {
   Bell,
@@ -162,7 +166,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
       if (pdf.size > 5 * 1024 * 1024) throw new Error('Le PDF doit faire moins de 5 Mo.');
       await api(`/courses/${current.id}/lessons`, 'POST', { module, title });
       el.reset();
-      el.querySelector('.pdf-pick span')!.textContent = t('Importer PDF');
+      el.querySelector('.pdf-pick')!.classList.remove('has-file');
       const rows: any[] = await api(`/courses/${current.id}/lessons`);
       setPlan({ ...current, rows });
       if (pdf.size) {
@@ -485,31 +489,18 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
 
             {open && (
               <div className="card space-y-3">
-                <div className="flex items-center justify-between">
-                  <b className="font-editorial text-[20px]">{t('Progression')} : {open.percent} %</b>
-                </div>
-                <progress className="bar" value={open.percent} max={100} />
-                <div className="divide-y divide-[#E4E9E7] dark:divide-white/[0.08]">
-                  {!open.lessons.length && <p className="muted py-3">{t('Aucune leçon pour le moment. Le formateur doit en ajouter.')}</p>}
-                  {open.lessons.map((l: any) => (
-                    <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-[15px]">
-                      <span>{l.title}</span>
-                      <LessonFile id={l.id} token={token} />
-                      {l.done ? (
-                        <span className="badge bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">{t('Terminée')}</span>
-                      ) : !staff && (
-                        <Btn tone="soft" onClick={() => run(async () => { await api(`/progress/${open.id}/lessons/${l.id}`, 'PUT'); await load(); await showLessons(open.id); })}>
-                          {t('Terminer')}
-                        </Btn>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                {!open.lessons.length && <p className="muted py-3">{t('Aucune leçon pour le moment. Le formateur doit en ajouter.')}</p>}
+                <Progress percent={open.percent} lessons={open.lessons} actions={(l, next) => (
+                  <span className="flex flex-wrap items-center gap-3">
+                    <LessonFile id={l.id} token={token} />
+                    {l.done ? <span className="badge bg-[#F6E8EF] text-[#590D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">{t('Terminée')}</span>
+                      : !staff && <Btn tone={next ? undefined : 'soft'} onClick={() => run(async () => { await api(`/progress/${open.id}/lessons/${l.id}`, 'PUT'); await load(); await showLessons(open.id); })}>{t('Terminer')}</Btn>}
+                  </span>)} />
               </div>
             )}
 
             {plan && (
-              <div className="azule-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setPlan(null); }}>
+              createPortal(<div className="azule-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setPlan(null); }}>
                 <section role="dialog" aria-modal="true" className="azule-modal card max-h-[88vh] w-full max-w-lg space-y-4 overflow-y-auto">
                   <div className="flex items-start justify-between gap-3">
                     <b className="font-editorial text-[24px]">{plan.title}</b>
@@ -528,19 +519,19 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                   <form key={plan.id} className="space-y-2.5 border-t border-[#E4E9E7] pt-3 dark:border-white/[0.08]" onSubmit={addLesson}>
                     <input name="title" required minLength={2} maxLength={120} placeholder={t('Titre de la leçon')} />
                     <div className="grid grid-cols-2 gap-2.5">
-                    <label className="pdf-pick">
-                      <input name="pdf" type="file" accept="application/pdf" className="sr-only" onChange={e => { e.currentTarget.nextElementSibling!.textContent = e.currentTarget.files?.[0]?.name ?? t('Importer PDF'); }} />
-                      <span>{t('Importer PDF')}</span>
+                    <label className="pdf-pick" title="PDF" aria-label="PDF">
+                      <input name="pdf" type="file" accept="application/pdf" className="sr-only" onChange={e => { const l = e.currentTarget.parentElement!; l.classList.toggle('has-file', !!e.currentTarget.files?.length); l.title = e.currentTarget.files?.[0]?.name ?? 'PDF'; }} />
+                      <FileUp size={22} className="pdf-empty" aria-hidden="true" /><FileCheck size={22} className="pdf-full" aria-hidden="true" />
                     </label>
                     <button type="submit" className="btn btn-ok w-full">{t('Ajouter')}</button>
                     </div>
                   </form>
                 </section>
-              </div>
+              </div>, document.body)
             )}
 
             {staff && courseModal && (
-              <div className="azule-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setCourseModal(false); }}>
+              createPortal(<div className="azule-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setCourseModal(false); }}>
                 <section role="dialog" aria-modal="true" aria-labelledby="course-modal-title" className="azule-modal card w-full max-w-xl space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -562,7 +553,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                     <div className="flex justify-end gap-2 border-t border-[#E4E9E7] pt-3 dark:border-white/10"><Btn tone="gray" onClick={() => setCourseModal(false)}>{t('Annuler')}</Btn><Btn type="submit">{t('Créer le cours')}</Btn></div>
                   </form>
                 </section>
-              </div>
+              </div>, document.body)
             )}
           </div>
         )}
@@ -625,6 +616,8 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
           </div>
         )}
 
+        {page === 'Messages' && !admin && <Chat api={api} me={user.id} />}
+
         {page === 'Certificats' && (
           <div className="space-y-5">
             <div className="flex items-center gap-2.5">
@@ -648,7 +641,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                             : c.certStatus === 'REVOKED'
                               ? t('Certificat révoqué')
                               : c.eligible
-                                ? t('En attente de validation')
+                                ? t(c.requested ? 'Certificat demandé' : 'En attente de validation')
                                 : t('Conditions non satisfaites')}
                         </span>
                         {c.certNumber && (
@@ -683,8 +676,12 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                       {instructor && c.certStatus !== 'ISSUED' && c.eligible && (
                         <Btn tone="ok" onClick={() => act(`/certificates/${c.regId}/validate`, 'POST')}>
                           <CheckCircle2 size={16} />
-                          {t('Valider l’éligibilité')}
+                          {t(c.requested ? 'Délivrer le certificat' : 'Valider l’éligibilité')}
                         </Btn>
+                      )}
+                      {!staff && c.certStatus !== 'ISSUED' && c.certStatus !== 'REVOKED' && c.regStatus === 'COMPLETED' && (
+                        c.requested ? <span className="muted">{t('Demande envoyée au formateur')}</span>
+                          : <Btn onClick={() => act(`/certificates/${c.regId}/request`, 'POST')}>{t('Demander le certificat')}</Btn>
                       )}
                     </div>
                   </div>

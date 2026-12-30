@@ -7,6 +7,7 @@ import { db, bus, RegistrationFacade } from './facade.js';
 import { password as passwordRoutes } from './password.js';
 import { extra } from './extra.js';
 import { files } from './files.js';
+import { chat } from './chat.js';
 import { CourseBuilder, CoursePrototype, CourseData } from './patterns/creational.js';
 import { Group, Lesson, BaseOffer, Mentoring, PrioritySupport, Certificate, PdfRenderer, HtmlRenderer } from './patterns/structural.js';
 import { stateOf, LessonBased, ModuleWeighted, LessonIterator } from './patterns/behavioural.js';
@@ -80,6 +81,7 @@ app.delete('/api/users/:id', auth('ADMIN'), h(async (req, res) => {
 app.use('/api/auth', passwordRoutes);
 app.use('/api', extra(auth));
 app.use('/api', files(auth));
+app.use('/api', chat(auth));
 
 app.get('/api/courses', auth(), h(async (_q, res) => {
   const { id, role } = res.locals.user;
@@ -200,6 +202,7 @@ app.put('/api/progress/:regId/lessons/:lessonId', auth('STUDENT'), h(async (req,
        WHERE a.course_id=:courseId`,
       { courseId: r.courseId, studentId: r.studentId }
     );
+    await bus.publish({ userId: r.instructorId, message: `${r.student} a terminé toutes les leçons (${r.course}) : préparez le quiz` });
     const meetsGrades = !grades?.totalAssignments || (grades.gradedCount > 0 && Number(grades.avgGrade) >= Number(rules?.minAvgGrade ?? 10));
 
     if (rules && Number(rules.requireValidation) === 0 && meetsGrades) {

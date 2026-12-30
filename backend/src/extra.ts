@@ -54,7 +54,7 @@ export function extra(auth: Guard) {
       kind: z.enum(['TASK', 'TEST']), due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(q.body);
     await owns(res, b.courseId);
     await db.query(`INSERT INTO assignments(course_id,title,instructions,kind,due_date) VALUES(:courseId,:title,:instructions,:kind,TO_DATE(:due,'YYYY-MM-DD'))`, b);
-    const students = await db.query<any>(`SELECT student_id "s" FROM registrations WHERE course_id=:courseId AND status='CONFIRMED'`, { courseId: b.courseId });
+    const students = await db.query<any>(`SELECT student_id "s" FROM registrations WHERE course_id=:courseId AND status IN('CONFIRMED','COMPLETED')`, { courseId: b.courseId });
     for (const x of students) await bus.publish({ userId: x.s, message: `Nouveau devoir : ${b.title}` });
     res.json({ ok: true });
   }));
@@ -218,6 +218,8 @@ export function extra(auth: Guard) {
       binds
     );
 
+    const asked = new Set((await db.query<any>('SELECT registration_id "id" FROM certificate_requests').catch(() => [])).map((x: any) => x.id));
+
     res.json(rows.map(row => {
       const lessonPct = row.lessonTotal > 0
         ? Math.round((100 * row.lessonDone) / row.lessonTotal)
@@ -229,8 +231,22 @@ export function extra(auth: Guard) {
         ...row,
         lessonPct,
         eligible,
+        requested: asked.has(row.regId),
       };
     }));
+  }));
+
+  r.post('/certificates/:regId/request', auth('STUDENT'), h(async (q, res) => {
+    const regId = Number(q.params.regId);
+    const [g] = await db.query<any>(`SELECT c.instructor_id "i", c.title "course" FROM registrations r JOIN courses c ON c.id=r.course_id
+      WHERE r.id=:regId AND r.student_id=:me AND r.status='COMPLETED'`, { regId, me: res.locals.user.id });
+    if (!g) throw new Error('Terminez toutes les leçons avant de demander le certificat');
+    const [old] = await db.query<any>('SELECT 1 "x" FROM certificate_requests WHERE registration_id=:regId', { regId });
+    if (!old) {
+      await db.query('INSERT INTO certificate_requests(registration_id) VALUES(:regId)', { regId });
+      await bus.publish({ userId: g.i, message: `${res.locals.user.name} demande son certificat (${g.course})` });
+    }
+    res.json({ ok: true });
   }));
 
   r.post('/certificates/:regId/validate', auth('INSTRUCTOR'), h(async (q, res) => {

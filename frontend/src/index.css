@@ -307,3 +307,6 @@ input:focus, select:focus, textarea:focus { border-color: #718B83 !important; }
 .dashboard-stat-card, .course-metric { font-weight: 700; }
 .dashboard-stat-icon svg { stroke-width: 2.6; }
 main .muted, main .font-editorial, main .recharts-wrapper text, main .recharts-legend-wrapper { font-weight: 700; }
+
+.pdf-pick .pdf-full, .pdf-pick.has-file .pdf-empty { display: none; }
+.pdf-pick.has-file .pdf-full { display: block; }
