@@ -89,8 +89,6 @@ export function menuForRole(role: string): [string, typeof Bell][] {
     return [
       ['Tableau de bord', LayoutDashboard],
       ['Cours', BookOpen],
-      ['Étudiants', Users],
-      ['Formateurs', GraduationCap],
       ['Utilisateurs', UserCog],
       ['Notifications', Bell],
       ['Paramètres', Settings],
@@ -566,19 +564,19 @@ export function Dashboard({
   const stats = admin
     ? [
         { label: 'Nombre de cours', value: courses.length, Icon: BookOpen, tone: 'rose' },
-        { label: 'Étudiants', value: studentsCount ?? users.filter((u) => u.role === 'STUDENT').length, Icon: Users, tone: 'blue' },
-        { label: 'Formateurs', value: users.filter((u) => u.role === 'INSTRUCTOR').length, Icon: GraduationCap, tone: 'lavender' },
+        { label: 'Étudiants', value: studentsCount ?? users.filter((u) => u.role === 'STUDENT').length, Icon: Users, tone: 'rose' },
+        { label: 'Formateurs', value: users.filter((u) => u.role === 'INSTRUCTOR').length, Icon: GraduationCap, tone: 'rose' },
       ]
     : role === 'INSTRUCTOR'
       ? [
           { label: 'Mes cours', value: courses.length, Icon: BookOpen, tone: 'rose' },
-          { label: 'Cours actifs', value: active.length, Icon: BrainCircuit, tone: 'blue' },
-          { label: 'Étudiants', value: studentsCount ?? 0, Icon: Users, tone: 'lavender' },
+          { label: 'Cours actifs', value: active.length, Icon: BrainCircuit, tone: 'rose' },
+          { label: 'Étudiants', value: studentsCount ?? 0, Icon: Users, tone: 'rose' },
         ]
       : [
           { label: 'Mes cours', value: mine.length, Icon: BookOpen, tone: 'rose' },
-          { label: 'Cours en cours', value: active.length, Icon: BrainCircuit, tone: 'blue' },
-          { label: 'Progression moyenne', value: `${averageProgress}%`, Icon: Award, tone: 'lavender' },
+          { label: 'Cours en cours', value: active.length, Icon: BrainCircuit, tone: 'rose' },
+          { label: 'Progression moyenne', value: `${averageProgress}%`, Icon: Award, tone: 'rose' },
         ];
 
   return (

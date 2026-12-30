@@ -1,14 +1,8 @@
-AZULE — Mise à jour Cours & Dashboard
+Correction visuelle AZULE
+- Seuls les cadres/bordures des cartes passent en vert sauge lumineux.
+- Les couleurs de fond des cartes restent exactement celles du projet.
+- Le reste de l'interface conserve la palette bordeaux : aucun changement global en vert.
+- Les bordures deviennent légèrement plus lumineuses au survol.
+- Le regroupement Admin « Utilisateurs » (Tous / Étudiants / Formateurs) est conservé.
 
-Fichiers inclus :
-- frontend/src/main.tsx : résumé de la page Cours, progression de publication, suppression du compteur à côté du bouton Ajouter un cours.
-- frontend/src/shell.tsx : cartes du tableau de bord avec cadre et effet lumineux discret.
-- frontend/src/components/DashboardCharts.tsx : palette plus lisible (bordeaux, turquoise, or/bleu) et animations des graphiques.
-- frontend/src/index.css : styles des cartes et du panneau de répartition.
-
-Installation :
-1. Extraire le ZIP à la racine du projet, en acceptant le remplacement des fichiers.
-2. Dans PowerShell : cd frontend
-3. Lancer : npm run dev
-
-Aucune modification backend ou base de données n'est nécessaire. Les statistiques utilisent les données de cours déjà chargées par l'application.
+Extraire cette archive à la racine du projet en remplaçant les fichiers existants.

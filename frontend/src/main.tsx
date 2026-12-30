@@ -14,10 +14,8 @@ import {
   Award,
   Download,
   CheckCircle2,
-  GraduationCap,
 } from 'lucide-react';
 import { Sidebar, Header, Dashboard, LangMenu, menuForRole } from './shell';
-import { CourseDistributionChart } from '@/components/DashboardCharts';
 
 type Account = { token: string; user: { id: number; name: string; role: string } };
 const read = (): Account[] => { try { return JSON.parse(localStorage.accounts ?? '[]'); } catch { return []; } };
@@ -92,6 +90,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
   const [open, setOpen] = useState<any>(null);
   const [plan, setPlan] = useState<{ id: number; title: string; rows: any[] } | null>(null);
   const [users, setUsers] = useState<any[]>([]);
+  const [usersFilter, setUsersFilter] = useState<'ALL' | 'STUDENT' | 'INSTRUCTOR'>('ALL');
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [small, setSmall] = useState(localStorage.sidebar === 'small');
@@ -159,8 +158,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
   const filteredStudents = students.filter(s =>
     s.name.toLowerCase().includes(qLower) || (s.course && s.course.toLowerCase().includes(qLower))
   );
-  const filteredInstructors = instructors.filter(i => i.name.toLowerCase().includes(qLower));
-  const filteredUsers = users.filter(u => u.name.toLowerCase().includes(qLower));
+  const filteredUsers = users.filter(u => String(u.name || '').toLowerCase().includes(qLower) || String(u.email || '').toLowerCase().includes(qLower));
   const empty = <p className="muted text-[15px]">{t('Aucun élément disponible')}</p>;
 
   const go = (p: string) => {
@@ -176,7 +174,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
 
   const handleSearch = (q: string) => {
     setQuery(q);
-    if (['Étudiants', 'Formateurs', 'Utilisateurs'].includes(page)) return;
+    if (page === 'Utilisateurs' || (!admin && page === 'Étudiants')) return;
     setPage(admin ? 'Cours' : 'Mes cours');
   };
 
@@ -397,38 +395,23 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                   </div>
                   <Btn onClick={() => setCourseModal(true)}><span className="inline-flex items-center gap-2">＋ {t('Ajouter un cours')}</span></Btn>
                 </div>
-                <section className="course-overview grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label={t('Aperçu des cours')}>
+                <section className="course-overview grid gap-3 sm:grid-cols-3" aria-label={t('Aperçu des cours')}>
                   <div className="course-metric">
                     <span className="course-metric-label">{t('Total des cours')}</span>
                     <strong>{courses.length}</strong>
                     <span className="course-metric-note">{t('Toutes les formations')}</span>
                   </div>
-                  <div className="course-metric course-metric-teal">
+                  <div className="course-metric">
                     <span className="course-metric-label">{t('Cours publiés')}</span>
                     <strong>{courses.filter(c => c.status === 'PUBLISHED').length}</strong>
                     <span className="course-metric-note">{t('Disponibles aux étudiants')}</span>
                   </div>
-                  <div className="course-metric course-metric-gold">
+                  <div className="course-metric">
                     <span className="course-metric-label">{t('Brouillons')}</span>
                     <strong>{courses.filter(c => c.status === 'DRAFT').length}</strong>
                     <span className="course-metric-note">{t('À finaliser')}</span>
                   </div>
-                  <div className="course-metric course-metric-progress">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="course-metric-label">{t('Taux de publication')}</span>
-                      <strong className="!text-[23px]">{courses.length ? Math.round(courses.filter(c => c.status === 'PUBLISHED').length / courses.length * 100) : 0}%</strong>
-                    </div>
-                    <div className="course-progress-track"><span style={{ width: `${courses.length ? courses.filter(c => c.status === 'PUBLISHED').length / courses.length * 100 : 0}%` }} /></div>
-                    <span className="course-metric-note">{t('Cours publiés sur le total')}</span>
-                  </div>
                 </section>
-                <div className="course-chart-panel">
-                  <div className="mb-2">
-                    <h3 className="font-editorial text-lg font-semibold">{t('Répartition des cours')}</h3>
-                    <p className="muted text-sm">{t('Visualisez rapidement les cours publiés, terminés et en brouillon.')}</p>
-                  </div>
-                  <CourseDistributionChart staff={true} courses={courses} />
-                </div>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {foundStaffCourses.length ? foundStaffCourses.map(renderCourseCard) : <div className="card col-span-full">{empty}</div>}
                 </div>
@@ -749,68 +732,24 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
           </div>
         )}
 
-        {page === 'Étudiants' && (
+        {page === 'Étudiants' && !admin && (
           <div className="space-y-4">
             <h2 className="font-editorial text-[22px] font-semibold">{t('Étudiants')}</h2>
             {filteredStudents.length ? (
               <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredStudents.map((s, idx) => (
-                  <div className="card flex flex-col justify-between gap-3" key={`${s.id}-${s.regId ?? idx}`}>
+                  <div className="card user-card flex flex-col justify-between gap-3" key={`${s.id}-${s.regId ?? idx}`}>
                     <div className="space-y-1.5">
                       <b className="text-[16px]">{s.name}</b>
                       <p className="muted text-[14.5px]">{s.email}</p>
                       {s.course ? (
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <span className="badge bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
-                            {s.course}
-                          </span>
-                          <span className="badge bg-[#F2EBDD] text-[#3F0820] dark:bg-[#332B23] dark:text-[#EEE5D4]">
-                            {statusLabel(s.regStatus)}
-                          </span>
+                          <span className="badge bg-[#E8EEE4] text-[#43563D] dark:bg-[#293629] dark:text-[#C8D2C1]">{s.course}</span>
+                          <span className="badge bg-[#F2EBDD] text-[#3F0820] dark:bg-[#332B23] dark:text-[#EEE5D4]">{statusLabel(s.regStatus)}</span>
                         </div>
                       ) : (
-                        <span className="badge bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
-                          {s.courses} {t('Cours')}
-                        </span>
+                        <span className="badge bg-[#E8EEE4] text-[#43563D] dark:bg-[#293629] dark:text-[#C8D2C1]">{s.courses} {t('Cours')}</span>
                       )}
-                    </div>
-                    {admin && (
-                      <div className="border-t border-[#F0E4EA] pt-3 dark:border-white/[0.08]">
-                        <Btn tone="danger" onClick={() => confirm(t('Supprimer') + ' ' + s.name + ' ?') && act(`/accounts/${s.id}`, 'DELETE')}>
-                          {t('Supprimer')}
-                        </Btn>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : <div className="card">{empty}</div>}
-          </div>
-        )}
-
-        {page === 'Formateurs' && admin && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2.5">
-              <span className="grid size-9 place-items-center rounded-xl bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
-                <GraduationCap size={19} />
-              </span>
-              <h2 className="font-editorial text-[22px] font-semibold">{t('Formateurs')}</h2>
-            </div>
-            {filteredInstructors.length ? (
-              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredInstructors.map(f => (
-                  <div className="card flex flex-col justify-between gap-3" key={f.id}>
-                    <div className="space-y-1.5">
-                      <b className="text-[16px]">{f.name}</b>
-                      <p className="muted text-[14.5px]">{f.email}</p>
-                      <span className="badge bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
-                        {f.courses} {t('Cours')}
-                      </span>
-                    </div>
-                    <div className="border-t border-[#F0E4EA] pt-3 dark:border-white/[0.08]">
-                      <Btn tone="danger" onClick={() => confirm(t('Supprimer') + ' ' + f.name + ' ?') && act(`/accounts/${f.id}`, 'DELETE')}>
-                        {t('Supprimer')}
-                      </Btn>
                     </div>
                   </div>
                 ))}
@@ -820,51 +759,77 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
         )}
 
         {page === 'Utilisateurs' && admin && (
-          <div className="space-y-4">
-            <h2 className="font-editorial text-[22px] font-semibold">{t('Utilisateurs')}</h2>
-            {filteredUsers.length ? (
-              <div className="space-y-3">
-                {filteredUsers.map(u => (
-                  <div className="card flex flex-wrap items-center gap-3" key={u.id}>
-                    <span className="min-w-[200px] flex-1">
-                      <b className="text-[16px]">{u.name}</b>
-                      <br />
-                      <span className="muted text-[14.5px]">{u.email} · {t(roles[u.role])}</span>
-                    </span>
-                    {u.id !== user.id && (
-                      <select
-                        aria-label={t('Rôle')}
-                        value={u.role}
-                        onChange={e => act(`/accounts/${u.id}/role`, 'PUT', { role: e.target.value })}
-                        className="!w-auto min-w-[140px]"
-                      >
-                        <option value="STUDENT">{t('Étudiant')}</option>
-                        <option value="INSTRUCTOR">{t('Formateur')}</option>
-                        <option value="ADMIN">{t('Admin')}</option>
-                      </select>
-                    )}
-                    {u.role !== 'ADMIN' && (
-                      <Btn tone="danger" onClick={() => confirm(t('Supprimer') + ' ' + u.name + ' ?') && act(`/accounts/${u.id}`, 'DELETE')}>
-                        {t('Supprimer')}
-                      </Btn>
-                    )}
-                  </div>
-                ))}
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-editorial text-[22px] font-semibold">{t('Utilisateurs')}</h2>
+                <p className="muted mt-1 text-sm">Gérez les étudiants et les formateurs depuis un seul espace.</p>
               </div>
-            ) : <div className="card">{empty}</div>}
+              <span className="badge bg-[#E8EEE4] text-[#43563D] dark:bg-[#293629] dark:text-[#C8D2C1]">{users.length} {t('Utilisateurs')}</span>
+            </div>
+            <div className="user-filter-bar flex flex-wrap items-center gap-2" role="tablist" aria-label="Filtrer les utilisateurs">
+              {([
+                ['ALL', 'Tous'],
+                ['STUDENT', 'Étudiants'],
+                ['INSTRUCTOR', 'Formateurs'],
+              ] as const).map(([value, label]) => (
+                <button key={value} type="button" role="tab" aria-selected={usersFilter === value}
+                  className={`user-filter ${usersFilter === value ? 'user-filter-active' : ''}`}
+                  onClick={() => setUsersFilter(value)}>
+                  {t(label)}
+                  <span>{value === 'ALL' ? users.filter(u => u.role !== 'ADMIN').length : users.filter(u => u.role === value).length}</span>
+                </button>
+              ))}
+            </div>
+            {(() => {
+              const visibleUsers = filteredUsers.filter(u => usersFilter === 'ALL' || u.role === usersFilter);
+              return visibleUsers.length ? (
+                <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+                  {visibleUsers.map(u => (
+                    <div className="card user-card flex flex-col justify-between gap-4" key={u.id}>
+                      <div className="flex items-start gap-3">
+                        <span className="user-avatar" aria-hidden="true">{String(u.name || '?').trim().charAt(0).toUpperCase()}</span>
+                        <div className="min-w-0 flex-1">
+                          <b className="block truncate text-[16px]">{u.name}</b>
+                          <span className="muted block truncate text-[13.5px]">{u.email}</span>
+                          <span className={`badge mt-2 ${u.role === 'INSTRUCTOR' ? 'user-role-instructor' : 'user-role-student'}`}>{t(roles[u.role])}</span>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DCE5D7] pt-3 dark:border-white/[0.08]">
+                        <label className="flex items-center gap-2 text-xs font-medium text-[#625A5E] dark:text-[#C8C0C5]">
+                          <span>{t('Rôle')}</span>
+                          <select aria-label={t('Rôle')} value={u.role}
+                            onChange={e => act(`/accounts/${u.id}/role`, 'PUT', { role: e.target.value })}
+                            className="!w-auto min-w-[130px] !rounded-lg !border-[#DCE5D7] !bg-white !py-1.5 !text-sm">
+                            <option value="STUDENT">{t('Étudiant')}</option>
+                            <option value="INSTRUCTOR">{t('Formateur')}</option>
+                            <option value="ADMIN">{t('Admin')}</option>
+                          </select>
+                        </label>
+                        <Btn tone="danger" onClick={() => confirm(t('Supprimer') + ' ' + u.name + ' ?') && act(`/accounts/${u.id}`, 'DELETE')}>{t('Supprimer')}</Btn>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : <div className="card">{empty}</div>;
+            })()}
           </div>
         )}
-
 
         {page === 'Paramètres' && (
           <div className="space-y-5">
             <h2 className="font-editorial text-[22px] font-semibold">{t('Paramètres')}</h2>
-            <div className="grid gap-5 lg:grid-cols-2">
-              <section className="card space-y-4">
-                <h3 className="font-editorial text-[20px] font-semibold">{t('Profil')}</h3>
-                <div className="flex items-center gap-4">
-                  <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-[#E8CCD8] bg-[#F6E8EF] text-xl font-bold text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
-                    {profilePhoto ? <img src={profilePhoto} alt="Photo de profil" className="h-full w-full object-cover" /> : user.name.split(' ').map(x => x[0]).slice(0,2).join('').toUpperCase()}
+            <div className="settings-surface">
+              <div className="settings-section">
+                <div className="settings-section-heading">
+                  <div>
+                    <h3>{t('Profil')}</h3>
+                    <p>{t('Gérez vos informations personnelles.')}</p>
+                  </div>
+                </div>
+                <div className="settings-profile-row">
+                  <div className="settings-avatar">
+                    {profilePhoto ? <img src={profilePhoto} alt="Photo de profil" /> : user.name.split(' ').map(x => x[0]).slice(0,2).join('').toUpperCase()}
                   </div>
                   <label className="btn-soft inline-flex cursor-pointer items-center gap-2">
                     {profilePhoto ? t('Changer la photo') : t('Ajouter une photo')}
@@ -878,29 +843,32 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                     }} />
                   </label>
                 </div>
-                <form className="space-y-2" onSubmit={e => { const b = form(e); run(async () => { await api('/me', 'PUT', b); rename(b.name); setInfo(t('Profil mis à jour')); }); }}>
-                  <label className="block space-y-1.5 text-[14px] font-medium">
-                    <span>{t('Nom complet')}</span>
-                    <input name="name" defaultValue={user.name} required minLength={2} />
-                  </label>
-                  <p className="muted text-[13px]">{t(roles[user.role] ?? user.role)}</p>
-                  <Btn type="submit">{t('Enregistrer le profil')}</Btn>
+                <form className="settings-form" onSubmit={e => { const b = form(e); run(async () => { await api('/me', 'PUT', b); rename(b.name); setInfo(t('Profil mis à jour')); }); }}>
+                  <label className="settings-field"><span>{t('Nom complet')}</span><input name="name" defaultValue={user.name} required minLength={2} /></label>
+                  <div className="settings-meta">{t('Rôle')} : {t(roles[user.role] ?? user.role)}</div>
+                  <div><Btn type="submit">{t('Enregistrer le profil')}</Btn></div>
                 </form>
-              </section>
-              <form className="card space-y-3" onSubmit={submit('/me/password', 'PUT')}>
-                <h3 className="font-editorial text-[19px] font-semibold">{t('Mot de passe')}</h3>
-                <input name="current" type="password" required placeholder={t('Mot de passe actuel')} />
-                <input name="next" type="password" required minLength={8} placeholder={t('Nouveau mot de passe')} />
-                <Btn type="submit">{t('Enregistrer')}</Btn>
+              </div>
+              <div className="settings-divider" />
+              <form className="settings-section settings-form" onSubmit={submit('/me/password', 'PUT')}>
+                <div className="settings-section-heading">
+                  <div>
+                    <h3>{t('Sécurité')}</h3>
+                    <p>{t('Modifiez votre mot de passe pour protéger votre compte.')}</p>
+                  </div>
+                </div>
+                <div className="settings-password-grid">
+                  <label className="settings-field"><span>{t('Mot de passe actuel')}</span><input name="current" type="password" required placeholder={t('Mot de passe actuel')} /></label>
+                  <label className="settings-field"><span>{t('Nouveau mot de passe')}</span><input name="next" type="password" required minLength={8} placeholder={t('Nouveau mot de passe')} /></label>
+                </div>
+                <div><Btn type="submit">{t('Enregistrer')}</Btn></div>
               </form>
-
-
             </div>
 
             {admin && (
-              <>
+              <div className="settings-surface">
                 <form
-                  className="card max-w-2xl space-y-3.5"
+                  className="settings-section max-w-3xl space-y-3.5"
                   onSubmit={e => {
                     const b = form(e);
                     act('/certificates/rules', 'PUT', {
@@ -928,7 +896,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                   <Btn type="submit">{t('Enregistrer')}</Btn>
                 </form>
 
-                {certs.length > 0 && <div className="card space-y-4">
+                {certs.length > 0 && <><div className="settings-divider" /><div className="settings-section space-y-4">
                   <h3 className="font-editorial text-[20px] font-semibold">{t('Supervision des certificats')}</h3>
                   <div className="space-y-2.5">
                       {certs.map(c => (
@@ -969,8 +937,8 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                         </div>
                       ))}
                   </div>
-                </div>}
-              </>
+                </div></>}
+              </div>
             )}
           </div>
         )}

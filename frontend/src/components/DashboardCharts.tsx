@@ -22,9 +22,9 @@ import {
 import { lang, t } from '@/i18n';
 
 const BURGUNDY = '#570D2B';
-const TEAL = '#27877D';
-const GOLD = '#D2A34F';
-const BLUE = '#7186B5';
+// Contraste naturel avec le bordeaux : sauge doux, lisible et contemporain.
+const ROSE = '#829477';
+const PALE_ROSE = '#C8D2C1';
 
 function startOfWeek(d: Date) {
   const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -87,7 +87,7 @@ export function WeeklyProgressChart({
 
   const config = {
     devoirs: { label: t('Devoirs'), color: BURGUNDY },
-    evenements: { label: t('Événements'), color: TEAL },
+    evenements: { label: t('Événements'), color: ROSE },
   } satisfies ChartConfig;
 
   return (
@@ -113,10 +113,10 @@ export function WeeklyProgressChart({
           animationDuration={900}
           type="monotone"
           dataKey="evenements"
-          stroke={TEAL}
+          stroke={ROSE}
           strokeWidth={2.75}
-          dot={{ r: 4.5, fill: TEAL, strokeWidth: 0 }}
-          activeDot={{ r: 6.5, fill: TEAL }}
+          dot={{ r: 4.5, fill: ROSE, strokeWidth: 0 }}
+          activeDot={{ r: 6.5, fill: ROSE }}
         />
       </LineChart>
     </ChartContainer>
@@ -170,11 +170,11 @@ export function CourseStatsChart({
     studentProgressMode
       ? {
           primary: { label: t('Progression'), color: BURGUNDY },
-          secondary: { label: t('Restant'), color: GOLD },
+          secondary: { label: t('Restant'), color: PALE_ROSE },
         }
       : {
           primary: { label: t('Inscrits'), color: BURGUNDY },
-          secondary: { label: t('Places libres'), color: TEAL },
+          secondary: { label: t('Places libres'), color: ROSE },
         }
   ) satisfies ChartConfig;
 
@@ -198,7 +198,7 @@ export function CourseStatsChart({
           isAnimationActive={true}
           animationDuration={850}
           dataKey="secondary"
-          fill={studentProgressMode ? BLUE : TEAL}
+          fill={studentProgressMode ? PALE_ROSE : ROSE}
           radius={[6, 6, 0, 0]}
           maxBarSize={30}
         />
@@ -228,8 +228,8 @@ export function CourseDistributionChart({
 
     return [
       { key: 'completed', name: t('Terminés'), value: completed, fill: BURGUNDY },
-      { key: 'active', name: t('Actifs'), value: active, fill: TEAL },
-      { key: 'pending', name: t('En attente'), value: pending, fill: GOLD },
+      { key: 'active', name: t('Actifs'), value: active, fill: ROSE },
+      { key: 'pending', name: t('En attente'), value: pending, fill: PALE_ROSE },
     ];
   }, [staff, courses]);
 
@@ -240,8 +240,8 @@ export function CourseDistributionChart({
 
   const config = {
     completed: { label: t('Terminés'), color: BURGUNDY },
-    active: { label: t('Actifs'), color: TEAL },
-    pending: { label: t('En attente'), color: GOLD },
+    active: { label: t('Actifs'), color: ROSE },
+    pending: { label: t('En attente'), color: PALE_ROSE },
   } satisfies ChartConfig;
 
   return (
