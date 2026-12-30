@@ -94,7 +94,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
     <div className="min-h-screen md:flex">
       <nav className={`flex flex-wrap gap-1 border-e border-[#D9DCE4] bg-white p-3 transition-[width] duration-300 md:sticky md:top-0 md:h-screen md:flex-col md:flex-nowrap md:overflow-y-auto dark:border-[#4A2945] dark:bg-[#241022] ${small ? 'md:w-20' : 'md:w-60'}`}>
         <div className="mb-4 flex items-center justify-center gap-2">
-          <img src="/azule-logo.png" alt="Azule" className="h-10 w-auto drop-shadow-[0_0_10px_rgba(142,102,137,0.6)] dark:brightness-0 dark:invert" />
+          <img src="/azule-logo.svg" alt="Azule" className="h-10 w-auto drop-shadow-[0_0_10px_rgba(142,102,137,0.6)] dark:brightness-0 dark:invert" />
           {!small && <b className="text-xl tracking-wide">AZULE</b>}
         </div>
         {menu.map(([p, Icon]) => <button key={p} title={t(p)} aria-label={t(p)} onClick={() => { setPage(p); setOpen(null); setSubs(null); setError(''); setInfo(''); }}

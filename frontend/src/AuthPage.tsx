@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { t, lang } from './i18n';
 import { RainbowButton } from '@/components/ui/rainbow-button';
 import { ScrollVelocityContainer, ScrollVelocityRow } from '@/components/ui/scroll-based-velocity';
+import { VideoText } from '@/components/ui/video-text';
 
 const CLIP_LOGIN = 'polygon(0 0, 100% 0, 100% 100%, 6% 100%)';
 const CLIP_REGISTER = 'polygon(0 0, 100% 0, 94% 100%, 0 100%)';
@@ -45,14 +46,15 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
         <div className="relative h-full w-full overflow-hidden bg-[#1c0a1a]">
           <video autoPlay loop muted playsInline aria-hidden="true" className="h-full w-full object-cover"><source src="/study.mp4" type="video/mp4" onError={() => setNoVideo(true)} /></video>
           {noVideo && <p className="absolute left-16 top-10 z-10 text-sm text-white">Vidéo introuvable ou illisible : frontend/public/study.mp4</p>}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/40 to-black/10" />
+          <div className="absolute inset-0 bg-black/50" />
           <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <line x1="0" y1="0" x2="6" y2="100" stroke="#D8B56A" strokeWidth="4" vectorEffect="non-scaling-stroke" className={`transition-opacity duration-700 ${reg ? 'opacity-60' : 'opacity-0'}`} />
             <line x1="100" y1="0" x2="94" y2="100" stroke="#D8B56A" strokeWidth="4" vectorEffect="non-scaling-stroke" className={`transition-opacity duration-700 ${reg ? 'opacity-0' : 'opacity-60'}`} />
           </svg>
-          <div className="absolute bottom-12 left-16 right-16 text-white">
-            <p className="text-7xl font-bold tracking-widest drop-shadow-[0_0_20px_rgba(232,220,236,0.8)]">AZULE</p>
-            <ScrollVelocityContainer className="mt-3 text-2xl font-semibold text-white/85">
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-[8%] text-center text-white">
+            <p className="text-4xl tracking-wide drop-shadow-[0_0_14px_rgba(232,220,236,0.9)]" style={{ fontFamily: "Algerian, 'Cinzel Decorative', Georgia, serif" }}>Welcome to</p>
+            <VideoText src="https://cdn.magicui.design/ocean-small.webm" className="h-40">AZULE</VideoText>
+            <ScrollVelocityContainer className="mt-4 text-2xl font-semibold text-white/90">
               <ScrollVelocityRow baseVelocity={4} direction={1}><span className="px-3">Welcome To Azule • Learn • Progress • Succeed •</span></ScrollVelocityRow>
               <ScrollVelocityRow baseVelocity={4} direction={-1}><span className="px-3">{t('Apprenez, progressez, obtenez votre certificat.')} •</span></ScrollVelocityRow>
             </ScrollVelocityContainer>
@@ -64,7 +66,7 @@ export default function AuthPage({ onAuth }: { onAuth: (r: { token: string; user
         <div className="my-auto flex w-full justify-center px-6 py-8">
           <div key={path} dir={lang() === 'ar' ? 'rtl' : 'ltr'} className="w-full max-w-[420px] space-y-5">
             <header className="animate-fade-up space-y-1.5">
-              <img src="/azule-logo.png" alt="Azule" className="mx-auto h-24 w-auto drop-shadow-[0_0_14px_rgba(142,102,137,0.55)]" />
+              <img src="/azule-logo.svg" alt="Azule" className="mx-auto h-24 w-auto drop-shadow-[0_0_14px_rgba(142,102,137,0.55)]" />
               <h1 className="text-4xl font-bold tracking-tight">{t(reg ? 'Créer un compte' : forgot ? 'Mot de passe oublié' : reset ? 'Nouveau mot de passe' : 'Connexion')}</h1>
               <p className="text-[15px] text-[#3B1237]/70">{t(reg ? 'Rejoignez la communauté.' : forgot ? 'Recevez un lien par e-mail.' : reset ? 'Au moins 8 caractères.' : 'Heureux de vous revoir.')}</p>
             </header>
