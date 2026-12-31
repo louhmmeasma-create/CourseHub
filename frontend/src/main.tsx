@@ -16,6 +16,9 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { Sidebar, Header, Dashboard, LangMenu, menuForRole } from './shell';
+import Chat from './Chat';
+import Progress from './Progress';
+import { ChevronRight } from 'lucide-react';
 
 type Account = { token: string; user: { id: number; name: string; role: string } };
 const read = (): Account[] => { try { return JSON.parse(localStorage.accounts ?? '[]'); } catch { return []; } };
@@ -170,6 +173,23 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
     setError('');
     setInfo('');
     setMobile(false);
+  };
+
+  // Page concernée par une notification
+  const pageOf = (msg: string) => {
+    if (/^Nouveau (message|fichier)/.test(msg)) return 'Messages';
+    if (/quiz/i.test(msg)) return 'Tests';
+    if (/certificat/i.test(msg)) return 'Certificats';
+    if (/devoir/i.test(msg)) return works.some(w => w.kind === 'TEST' && msg.endsWith(w.title)) ? 'Tests' : 'Devoirs';
+    if (/inscription/i.test(msg)) return staff ? 'Étudiants' : 'Mes cours';
+    if (/Nouveau compte/.test(msg)) return 'Utilisateurs';
+    return 'Tableau de bord';
+  };
+  // Un clic : seule cette notification est marquée comme lue, puis on ouvre sa page
+  const openNote = async (n: any) => {
+    const target = pageOf(n.message);
+    if (!n.read) await act(`/notifications/${n.id}/read`, 'PUT');
+    go(target);
   };
 
   const handleSearch = (q: string) => {
@@ -443,24 +463,9 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
 
             {open && (
               <div className="card space-y-3">
-                <div className="flex items-center justify-between">
-                  <b className="font-editorial text-[20px]">{t('Progression')} : {open.percent} %</b>
-                </div>
-                <progress className="bar" value={open.percent} max={100} />
-                <div className="divide-y divide-[#F0E4EA] dark:divide-white/[0.08]">
-                  {open.lessons.map((l: any) => (
-                    <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-[15px]">
-                      <span><b className="text-[#570D2B] dark:text-[#E8B4CB]">{l.module}</b> : {l.title}</span>
-                      {l.done ? (
-                        <span className="badge bg-[#F6E8EF] text-[#7B2147] dark:bg-[#381E2C] dark:text-[#E8B4CB]">{t('Terminée')}</span>
-                      ) : !staff && (
-                        <Btn tone="soft" onClick={() => run(async () => { await api(`/progress/${open.id}/lessons/${l.id}`, 'PUT'); await load(); await showLessons(open.id); })}>
-                          {t('Terminer')}
-                        </Btn>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <Progress percent={open.percent} lessons={open.lessons} actions={(l, next) => (
+                  l.done ? <span className="badge bg-[#F6E8EF] text-[#7B2147] dark:bg-[#381E2C] dark:text-[#E8B4CB]">{t('Terminée')}</span>
+                    : !staff ? <Btn tone={next ? undefined : 'soft'} onClick={() => run(async () => { await api(`/progress/${open.id}/lessons/${l.id}`, 'PUT'); await load(); await showLessons(open.id); })}>{t('Terminer')}</Btn> : null)} />
               </div>
             )}
 
@@ -570,6 +575,8 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
           </div>
         )}
 
+        {page === 'Messages' && !admin && <Chat api={api} me={user.id} />}
+
         {page === 'Certificats' && (
           <div className="space-y-5">
             <div className="flex items-center gap-2.5">
@@ -593,7 +600,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                             : c.certStatus === 'REVOKED'
                               ? t('Certificat révoqué')
                               : c.eligible
-                                ? t('En attente de validation')
+                                ? t(c.requested ? 'Certificat demandé' : 'En attente de validation')
                                 : t('Conditions non satisfaites')}
                         </span>
                         {c.certNumber && (
@@ -628,8 +635,12 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                       {staff && c.certStatus !== 'ISSUED' && c.eligible && (
                         <Btn tone="ok" onClick={() => act(`/certificates/${c.regId}/validate`, 'POST')}>
                           <CheckCircle2 size={16} />
-                          {t('Valider l’éligibilité')}
+                          {t(c.requested ? 'Délivrer le certificat' : 'Valider l’éligibilité')}
                         </Btn>
+                      )}
+                      {!staff && c.certStatus !== 'ISSUED' && c.certStatus !== 'REVOKED' && c.regStatus === 'COMPLETED' && (
+                        c.requested ? <span className="muted">{t('Demande envoyée au formateur')}</span>
+                          : <Btn onClick={() => act(`/certificates/${c.regId}/request`, 'POST')}>{t('Demander le certificat')}</Btn>
                       )}
                     </div>
                   </div>
@@ -714,7 +725,9 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                   {[...notes].reverse().map(n => (
                     <div
                       key={n.id}
-                      className={`card flex w-full items-center gap-3 py-3.5 ${
+                      role="button" tabIndex={0}
+                      onClick={() => openNote(n)} onKeyDown={e => e.key === 'Enter' && openNote(n)}
+                      className={`card flex w-full cursor-pointer items-center gap-3 py-3.5 transition-transform hover:scale-[1.01] ${
                         n.read
                           ? 'opacity-70'
                           : 'border-[#570D2B]/25 bg-white font-medium dark:border-[#D98CB0]/25'
@@ -730,6 +743,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                       <span className="badge bg-[#FCFAFB] text-[#665E68] dark:bg-white/[0.07] dark:text-[#BDB3BC]">
                         {t(n.read ? 'Lu' : 'Non lu')}
                       </span>
+                      <ChevronRight size={18} className="shrink-0 rtl:rotate-180" aria-hidden="true" />
                     </div>
                   ))}
                 </AnimatedList>

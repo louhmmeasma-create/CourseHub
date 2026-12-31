@@ -25,6 +25,7 @@ import {
   X,
   Calendar,
   ArrowUpRight,
+  MessageCircle,
 } from 'lucide-react';
 import { t, Lang } from './i18n';
 import {
@@ -102,6 +103,7 @@ export function menuForRole(role: string): [string, typeof Bell][] {
       ['Étudiants', Users],
       ['Devoirs', ClipboardList],
       ['Tests', BrainCircuit],
+      ['Messages', MessageCircle],
       ['Certificats', Award],
       ['Notifications', Bell],
       ['Paramètres', Settings],
@@ -112,6 +114,7 @@ export function menuForRole(role: string): [string, typeof Bell][] {
     ['Mes cours', BookOpen],
     ['Devoirs', ClipboardList],
     ['Tests', BrainCircuit],
+    ['Messages', MessageCircle],
     ['Certificats', Award],
     ['Événements', CalendarDays],
     ['Historique', History],

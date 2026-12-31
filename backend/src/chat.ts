@@ -1,4 +1,5 @@
 import express, { Request, Response, NextFunction, RequestHandler } from 'express';
+import oracledb from 'oracledb';
 import { z } from 'zod';
 import { db } from './facade.js';
 
@@ -28,7 +29,7 @@ export function chat(auth: Guard) {
   r.get('/chat/:userId', member, h(async (q, res) => {
     const p = await peer(res, q.params.userId);
     await db.query('UPDATE messages SET is_read=1 WHERE sender_id=:other AND receiver_id=:me AND is_read=0', p);
-    res.json(await db.query(`SELECT id "id", sender_id "from", body "body", is_read "read", TO_CHAR(created_at,'DD/MM/YYYY') "day", TO_CHAR(created_at,'HH24:MI') "time" FROM messages
+    res.json(await db.query(`SELECT id "id", sender_id "from", body "body", is_read "read", TO_CHAR(created_at,'DD/MM/YYYY') "day", TO_CHAR(created_at,'HH24:MI') "time", f.filename "file" FROM messages LEFT JOIN message_files f ON f.message_id=id
       WHERE (sender_id=:me AND receiver_id=:other) OR (sender_id=:other AND receiver_id=:me) ORDER BY id`, p));
   }));
   r.post('/chat/:userId', member, h(async (q, res) => {
@@ -38,6 +39,27 @@ export function chat(auth: Guard) {
     await db.query('INSERT INTO messages(sender_id,receiver_id,body) VALUES(:me,:other,:body)', { ...p, body });
     if (!n.n) await db.query('INSERT INTO notifications(user_id,message) VALUES(:other,:message)', { other: p.other, message: `Nouveau message de ${res.locals.user.name}`.slice(0, 300) });
     res.json({ ok: true });
+  }));
+  // Fichiers joints (5 Mo maximum), visibles seulement par les deux personnes
+  r.post('/chat/:userId/file', member, express.raw({ type: 'application/octet-stream', limit: '5mb' }), h(async (q, res) => {
+    const p = await peer(res, q.params.userId);
+    const name = String(q.query.name ?? '').replace(/[^\p{L}\p{N} ._()-]/gu, '_').slice(-150);
+    if (!/\.(pdf|png|jpe?g|gif|webp|docx?|pptx?|xlsx?|txt|zip)$/i.test(name)) throw new Error('Type de fichier non autorisé');
+    if (!Buffer.isBuffer(q.body) || !q.body.length) throw new Error('Fichier vide');
+    await db.tx(async c => {
+      const m = await c.execute<any>('INSERT INTO messages(sender_id,receiver_id,body) VALUES(:me,:other,:name) RETURNING id INTO :newId',
+        { ...p, name, newId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER } });
+      await c.execute('INSERT INTO message_files(message_id,filename,data) VALUES(:id,:name,:data)', { id: (m.outBinds as any).newId[0], name, data: q.body });
+    });
+    await db.query('INSERT INTO notifications(user_id,message) VALUES(:other,:message)', { other: p.other, message: `Nouveau fichier de ${res.locals.user.name}`.slice(0, 300) });
+    res.json({ ok: true });
+  }));
+  r.get('/chat/file/:messageId', member, h(async (q, res) => {
+    const file = await db.tx(async c => (await c.execute<any>(`SELECT f.filename "name", f.data "data" FROM message_files f JOIN messages m ON m.id=f.message_id
+      WHERE m.id=:id AND (m.sender_id=:me OR m.receiver_id=:me)`, { id: Number(q.params.messageId), me: res.locals.user.id },
+      { fetchInfo: { data: { type: oracledb.BUFFER } } })).rows?.[0]);
+    if (!file) return res.status(404).json({ error: 'Aucun fichier' });
+    res.attachment(file.name).type('application/octet-stream').send(file.data);
   }));
   return r;
 }
