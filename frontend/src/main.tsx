@@ -1,8 +1,13 @@
 import { useEffect, useState, FormEvent, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createPortal } from 'react-dom';
+import { FileUp, FileCheck } from 'lucide-react';
 import './index.css';
 import AuthPage from './AuthPage';
 import { t, lang, Lang } from './i18n';
+import { PdfUpload, PdfDownload, LessonFile } from './pdf';
+import Chat from './Chat';
+import Progress from './Progress';
 import { AnimatedList } from '@/components/ui/animated-list';
 import {
   Bell,
@@ -14,11 +19,9 @@ import {
   Award,
   Download,
   CheckCircle2,
+  Trash2,
 } from 'lucide-react';
 import { Sidebar, Header, Dashboard, LangMenu, menuForRole } from './shell';
-import Chat from './Chat';
-import Progress from './Progress';
-import { ChevronRight } from 'lucide-react';
 
 type Account = { token: string; user: { id: number; name: string; role: string } };
 const read = (): Account[] => { try { return JSON.parse(localStorage.accounts ?? '[]'); } catch { return []; } };
@@ -43,6 +46,15 @@ const Btn = ({
   </button>
 );
 const roles: Record<string, string> = { ADMIN: 'Admin', INSTRUCTOR: 'Formateur', STUDENT: 'Étudiant' };
+
+// Réduit la photo avant de l'envoyer au serveur
+const shrink = async (src: string) => {
+  const img = new Image(); img.src = src; await img.decode();
+  const k = Math.min(1, 256 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.8);
+};
 
 function Root() {
   const [accounts, setAccounts] = useState<Account[]>(read);
@@ -95,6 +107,8 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
   const [users, setUsers] = useState<any[]>([]);
   const [usersFilter, setUsersFilter] = useState<'ALL' | 'STUDENT' | 'INSTRUCTOR'>('ALL');
   const [error, setError] = useState('');
+  const [profile, setProfile] = useState<any>(null);
+  const [myProfile, setMyProfile] = useState<any>(null);
   const [info, setInfo] = useState('');
   const [small, setSmall] = useState(localStorage.sidebar === 'small');
   const [query, setQuery] = useState('');
@@ -116,15 +130,16 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
     setCerts(await api('/certificates'));
     setCertRules(await api('/certificates/rules'));
     if (admin) {
-      setRegs(await api('/registrations'));
       setPending(await api('/users/pending'));
       setStudents(await api('/students'));
       setInstructors(await api('/instructors'));
       setUsers(await api('/accounts'));
     } else if (instructor) {
+      setRegs(await api('/registrations'));
       setStudents(await api('/students'));
     }
     setEvents(await api('/events'));
+    if (user.role === 'STUDENT') api('/me/profile').then(setMyProfile).catch(e => setError(t(e.message)));
     setWorks(await api('/assignments'));
   };
   const act = (url: string, method: string, body?: unknown) => run(async () => { await api(url, method, body); await load(); });
@@ -136,8 +151,32 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
     if (!allowedPages.includes(page)) setPage('Tableau de bord');
   }, [user.role, page]);
 
+  useEffect(() => {
+    if (user.role === 'STUDENT' && profilePhoto) shrink(profilePhoto).then(photo => api('/me/photo', 'PUT', { photo })).catch(() => {});
+  }, []);
+
   const showLessons = (id: number) => run(async () => setOpen({ id, ...(await api('/progress/' + id)) }));
   const showPlan = async (id: number, title: string) => setPlan({ id, title, rows: await api(`/courses/${id}/lessons`) });
+  const addLesson = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const el = e.currentTarget, data = new FormData(el), current = plan!;
+    const module = current.title.slice(0, 100), title = String(data.get('title')).trim();
+    const pdf = data.get('pdf') as File;
+    run(async () => {
+      if (pdf.size > 5 * 1024 * 1024) throw new Error('Le PDF doit faire moins de 5 Mo.');
+      await api(`/courses/${current.id}/lessons`, 'POST', { module, title });
+      el.reset();
+      el.querySelector('.pdf-pick')!.classList.remove('has-file');
+      const rows: any[] = await api(`/courses/${current.id}/lessons`);
+      setPlan({ ...current, rows });
+      if (pdf.size) {
+        const lesson = rows.filter(l => l.module === module && l.title === title).pop();
+        const r = await fetch(`/api/lessons/${lesson.id}/file?name=${encodeURIComponent(pdf.name)}`, { method: 'PUT', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/pdf' }, body: pdf }).catch(() => null);
+        if (!r?.ok) throw new Error('Leçon ajoutée, mais le PDF n’a pas été envoyé. Utilisez « Joindre un PDF » sur la leçon.');
+      }
+      setInfo(t('Modification enregistrée'));
+    });
+  };
   const certificate = (id: number) => run(async () => {
     const r = await fetch(`/api/certificates/${id}/download`, { headers: { Authorization: 'Bearer ' + token } });
     if (!r.ok) {
@@ -170,31 +209,15 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
     setOpen(null);
     setSubs(null);
     setPlan(null);
+    setProfile(null);
     setError('');
     setInfo('');
     setMobile(false);
   };
 
-  // Page concernée par une notification
-  const pageOf = (msg: string) => {
-    if (/^Nouveau (message|fichier)/.test(msg)) return 'Messages';
-    if (/quiz/i.test(msg)) return 'Tests';
-    if (/certificat/i.test(msg)) return 'Certificats';
-    if (/devoir/i.test(msg)) return works.some(w => w.kind === 'TEST' && msg.endsWith(w.title)) ? 'Tests' : 'Devoirs';
-    if (/inscription/i.test(msg)) return staff ? 'Étudiants' : 'Mes cours';
-    if (/Nouveau compte/.test(msg)) return 'Utilisateurs';
-    return 'Tableau de bord';
-  };
-  // Un clic : seule cette notification est marquée comme lue, puis on ouvre sa page
-  const openNote = async (n: any) => {
-    const target = pageOf(n.message);
-    if (!n.read) await act(`/notifications/${n.id}/read`, 'PUT');
-    go(target);
-  };
-
   const handleSearch = (q: string) => {
     setQuery(q);
-    if (page === 'Utilisateurs' || (!admin && page === 'Étudiants')) return;
+    if (page === 'Utilisateurs' || page === 'Catalogue' || (!admin && page === 'Étudiants')) return;
     setPage(admin ? 'Cours' : 'Mes cours');
   };
 
@@ -209,12 +232,12 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
       : s;
 
   const PendingRequestsBlock = () => {
-    if (!admin || (!pending.length && !pendingRegs.length)) return null;
+    if (!staff || (!pending.length && !pendingRegs.length)) return null;
     return (
-      <section className="card space-y-4 border-[#570D2B]/20">
+      <section className="card space-y-4 border-[#590D2B]/20">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-xl bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+            <span className="grid size-9 place-items-center rounded-xl bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
               <ShieldAlert size={19} />
             </span>
             <div>
@@ -222,7 +245,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
               <p className="muted text-[14px]">{t('Alertes administratives')}</p>
             </div>
           </div>
-          <span className="badge bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+          <span className="badge bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
             {pending.length + pendingRegs.length} {t('En attente')}
           </span>
         </div>
@@ -236,12 +259,12 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
               {pending.map(u => (
                 <div
                   key={u.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F0E4EA] bg-[#FCFAFB]/75 px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.02]"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E9E7] bg-[#FAF8F5]/75 px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.02]"
                 >
                   <span className="flex-1 text-[15px]">
-                    <b className="text-[#241F25] dark:text-[#F6F1F4]">{u.name}</b>{' '}
+                    <b className="text-[#292329] dark:text-[#F6F1F4]">{u.name}</b>{' '}
                     <span className="muted">({u.email})</span> ·{' '}
-                    <span className="badge bg-[#F2EBDD] text-[#3F0820] dark:bg-[#332B23] dark:text-[#EEE5D4]">
+                    <span className="badge bg-[#F1EDE6] text-[#430A20] dark:bg-[#332B23] dark:text-[#EEE5D4]">
                       {t(roles[u.role])}
                     </span>
                   </span>
@@ -264,12 +287,13 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
               {pendingRegs.map(r => (
                 <div
                   key={r.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F0E4EA] bg-[#FCFAFB]/75 px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.02]"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E9E7] bg-[#FAF8F5]/75 px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.02]"
                 >
                   <span className="flex-1 text-[15px]">
                     <b>{r.student}</b> <span className="muted">→</span> {r.course}
                   </span>
                   <div className="flex gap-2">
+                    <Btn tone="soft" onClick={() => { setProfile(r); api(`/registrations/${r.id}/photo`).then(d => setProfile((p: any) => p && p.id === r.id ? { ...p, photo: d.photo } : p)).catch(() => {}); run(async () => { const details = await api(`/registrations/${r.id}/profile`); setProfile((p: any) => p && p.id === r.id ? { ...p, details } : p); }); }}>{t('Voir le profil')}</Btn>
                     <Btn tone="ok" onClick={() => act(`/registrations/${r.id}/approve`, 'PUT')}>{t('Approuver')}</Btn>
                     <Btn tone="danger" onClick={() => act(`/registrations/${r.id}/reject`, 'PUT')}>{t('Refuser')}</Btn>
                   </div>
@@ -283,13 +307,13 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
   };
 
   const renderCourseCard = (c: any) => (
-    <div className="card flex flex-col justify-between gap-4 transition-all hover:border-[#570D2B]/25" key={c.id}>
+    <div className="card flex flex-col justify-between gap-4 transition-all hover:border-[#590D2B]/25" key={c.id}>
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="grid size-9 place-items-center rounded-xl bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+          <span className="grid size-9 place-items-center rounded-xl bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
             <BookOpen size={18} />
           </span>
-          <span className="badge bg-[#F2EBDD] text-[#3F0820] dark:bg-[#332B23] dark:text-[#EEE5D4]">
+          <span className="badge bg-[#F1EDE6] text-[#430A20] dark:bg-[#332B23] dark:text-[#EEE5D4]">
             {statusLabel(!staff && c.regStatus ? c.regStatus : c.status)}
           </span>
         </div>
@@ -299,22 +323,25 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
           {c.features ? <><br /><span className="text-[14px]">{c.features}</span></> : null}
         </p>
         {c.mentoring === true && (
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#DCC1CE] bg-[#F8EFF3] px-2.5 py-1 text-xs font-semibold text-[#570D2B] dark:border-[#573344] dark:bg-[#321D29] dark:text-[#E8B4CB]">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#B9CBC5] bg-[#E8EFEC] px-2.5 py-1 text-xs font-semibold text-[#590D2B] dark:border-[#3D524C] dark:bg-[#22302C] dark:text-[#B5CCC5]">
             <span aria-hidden="true">✦</span> Mentorat inclus
           </span>
         )}
       </div>
-      <div className="flex flex-wrap gap-2 border-t border-[#F0E4EA] pt-3 dark:border-white/[0.08]">
+      <div className="flex flex-wrap gap-2 border-t border-[#E4E9E7] pt-3 dark:border-white/[0.08]">
+        {!staff && ['PENDING', 'CONFIRMED'].includes(c.regStatus) && (
+          <Btn tone="gray" onClick={() => confirm(t('Annuler') + ' ?') && act(`/registrations/${c.regId}/cancel`, 'PUT')}>{t('Annuler')}</Btn>
+        )}
         {!staff && !c.regId && <Btn onClick={() => act('/registrations', 'POST', { courseId: c.id })}>{t('S’inscrire')}</Btn>}
         {!staff && ['CONFIRMED', 'COMPLETED'].includes(c.regStatus) && (
           <Btn tone="soft" onClick={() => showLessons(c.regId)}>{t('Voir les leçons')}</Btn>
         )}
-        {staff && (
+        {instructor && (
           <>
-            <Btn tone="soft" onClick={() => run(() => showPlan(c.id, c.title))}>{t('Leçons')}</Btn>
-            <Btn tone="gray" onClick={() => act(`/courses/${c.id}/duplicate`, 'POST')}>{t('Dupliquer')}</Btn>
+            {instructor && <><Btn tone="soft" onClick={() => run(() => showPlan(c.id, c.title))}>{t('Leçons')}</Btn>
+            <Btn tone="gray" onClick={() => act(`/courses/${c.id}/duplicate`, 'POST')}>{t('Dupliquer')}</Btn></>}
             {c.status === 'DRAFT' && <Btn tone="ok" onClick={() => run(async () => { await api(`/courses/${c.id}/publish`, 'PUT'); await load(); setInfo(t('Cours publié avec succès')); })}>{t('Publier')}</Btn>}
-            <Btn tone="gray" onClick={() => { const title = prompt(t('Titre'), c.title); const capacity = title && prompt(t('Capacité'), '30'); if (title && capacity) act(`/courses/${c.id}`, 'PUT', { title, capacity }); }}>{t('Modifier')}</Btn>
+            <Btn tone="gray" onClick={() => { const title = prompt(t('Titre'), c.title); const capacity = title && prompt(t('Capacité'), String(c.capacity)); if (title && capacity) act(`/courses/${c.id}`, 'PUT', { title, capacity }); }}>{t('Modifier')}</Btn>
             <Btn tone="danger" onClick={() => confirm(t('Supprimer') + ' ?') && act(`/courses/${c.id}`, 'DELETE')}>{t('Supprimer')}</Btn>
           </>
         )}
@@ -323,9 +350,9 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
   );
 
   const CertRulesBanner = () => (
-    <div className="card flex flex-wrap items-center justify-between gap-3 bg-[#FCFAFB]/70 dark:bg-white/[0.03]">
+    <div className="card flex flex-wrap items-center justify-between gap-3 bg-[#FAF8F5]/70 dark:bg-white/[0.03]">
       <div className="flex items-center gap-3">
-        <span className="grid size-9 place-items-center rounded-xl bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+        <span className="grid size-9 place-items-center rounded-xl bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
           <Award size={19} />
         </span>
         <div>
@@ -340,8 +367,8 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
   );
 
   return (
-    <div className="app-bg min-h-screen md:flex">
-      {mobile && <div className="fixed inset-0 z-30 bg-[#241F25]/40 backdrop-blur-[1px] md:hidden" onClick={() => setMobile(false)} />}
+    <div className="app-bg min-h-screen md:flex" style={localStorage.getItem(`azule-bg-${user.id}`) ? { '--app-bg': `url(${localStorage.getItem(`azule-bg-${user.id}`)})` } as Record<string, string> : undefined}>
+      {mobile && <div className="fixed inset-0 z-30 bg-[#292329]/40 backdrop-blur-[1px] md:hidden" onClick={() => setMobile(false)} />}
       <Sidebar
         page={page}
         go={go}
@@ -380,15 +407,14 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
           </div>
         )}
         {info && (
-          <p role="status" className="card border-[#EBD3DE] bg-[#F6E8EF]/80 text-[15px] font-medium text-[#7B2147] dark:border-[#23422E] dark:bg-[#381E2C]/60 dark:text-[#E8B4CB]">
+          <p role="status" className="card border-[#D8E4E0] bg-[#E8EFEC]/80 text-[15px] font-medium text-[#590D2B] dark:border-[#23422E] dark:bg-[#24312D]/60 dark:text-[#B5CCC5]">
             {info}
           </p>
         )}
 
         {page === 'Tableau de bord' && (
           <div className="space-y-5">
-            <PendingRequestsBlock />
-            <Dashboard
+                        <Dashboard
               role={user.role}
               courses={courses}
               works={works}
@@ -404,16 +430,16 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
           </div>
         )}
 
-        {(page === 'Cours' || page === 'Mes cours') && (
+        {(page === 'Cours' || page === 'Mes cours' || page === 'Catalogue') && (
           <div className="space-y-6">
             {staff ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-editorial text-[22px] font-semibold">{t(admin ? 'Cours' : 'Mes cours')}</h2>
-                    <p className="muted mt-1 text-sm">Gérez les formations et leurs formateurs.</p>
+                    <p className="muted mt-1 text-sm">{admin ? t('Consultation des cours de la plateforme.') : t('Gérez vos formations.')}</p>
                   </div>
-                  <Btn onClick={() => setCourseModal(true)}><span className="inline-flex items-center gap-2">＋ {t('Ajouter un cours')}</span></Btn>
+                  {instructor && <Btn onClick={() => setCourseModal(true)}><span className="inline-flex items-center gap-2">＋ {t('Ajouter un cours')}</span></Btn>}
                 </div>
                 <section className="course-overview grid gap-3 sm:grid-cols-3" aria-label={t('Aperçu des cours')}>
                   <div className="course-metric">
@@ -438,10 +464,11 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
               </>
             ) : (
               <>
+                {page !== 'Catalogue' ? (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="font-editorial text-[22px] font-semibold">{t('Mes formations')}</h2>
-                    <span className="badge bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+                    <span className="badge bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
                       {foundMine.length} {t('Cours')}
                     </span>
                   </div>
@@ -449,57 +476,66 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                     {foundMine.length ? foundMine.map(renderCourseCard) : <div className="card col-span-full">{empty}</div>}
                   </div>
                 </div>
-
-                {foundCatalog.length > 0 && (
-                  <div className="space-y-4">
-                    <h2 className="font-editorial text-[20px] font-semibold">{t('Catalogue des cours disponibles')}</h2>
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {foundCatalog.map(renderCourseCard)}
-                    </div>
+                ) : (
+                <div className="space-y-4">
+                  <h2 className="font-editorial text-[22px] font-semibold">{t('Catalogue des cours disponibles')}</h2>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {foundCatalog.length ? foundCatalog.map(renderCourseCard) : <div className="card col-span-full">{empty}</div>}
                   </div>
+                </div>
                 )}
               </>
             )}
 
             {open && (
               <div className="card space-y-3">
+                {!open.lessons.length && <p className="muted py-3">{t('Aucune leçon pour le moment. Le formateur doit en ajouter.')}</p>}
                 <Progress percent={open.percent} lessons={open.lessons} actions={(l, next) => (
-                  l.done ? <span className="badge bg-[#F6E8EF] text-[#7B2147] dark:bg-[#381E2C] dark:text-[#E8B4CB]">{t('Terminée')}</span>
-                    : !staff ? <Btn tone={next ? undefined : 'soft'} onClick={() => run(async () => { await api(`/progress/${open.id}/lessons/${l.id}`, 'PUT'); await load(); await showLessons(open.id); })}>{t('Terminer')}</Btn> : null)} />
+                  <span className="flex flex-wrap items-center gap-3">
+                    <LessonFile id={l.id} token={token} />
+                    {l.done ? <span className="badge bg-[#F6E8EF] text-[#590D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">{t('Terminée')}</span>
+                      : !staff && <Btn tone={next ? undefined : 'soft'} onClick={() => run(async () => { await api(`/progress/${open.id}/lessons/${l.id}`, 'PUT'); await load(); await showLessons(open.id); })}>{t('Terminer')}</Btn>}
+                  </span>)} />
               </div>
             )}
 
             {plan && (
-              <div className="card max-w-xl space-y-3">
-                <b className="font-editorial text-[20px]">{t('Leçons')} : {plan.title}</b>
-                <div className="space-y-2">
-                  {plan.rows.length ? plan.rows.map(l => (
-                    <div key={l.id} className="row items-center">
-                      <span><b>{l.module}</b> : {l.title}</span>
-                      <Btn tone="danger" onClick={() => confirm(t('Supprimer') + ' ?') && run(async () => { await api(`/courses/${plan.id}/lessons/${l.id}`, 'DELETE'); await showPlan(plan.id, plan.title); })}>
-                        {t('Supprimer')}
-                      </Btn>
+              createPortal(<div className="azule-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setPlan(null); }}>
+                <section role="dialog" aria-modal="true" className="azule-modal card max-h-[88vh] w-full max-w-lg space-y-4 overflow-y-auto">
+                  <div className="flex items-start justify-between gap-3">
+                    <b className="font-editorial text-[24px]">{plan.title}</b>
+                    <button type="button" className="icon-btn" aria-label={t('Annuler')} onClick={() => setPlan(null)}>×</button>
+                  </div>
+                  {error && <p role="alert" className="text-sm font-medium text-[#8E233F] dark:text-[#F4A7B9]">{error}</p>}
+                  <div className="space-y-2">
+                    {plan.rows.length ? plan.rows.map(l => (
+                      <div key={l.id} className="row items-center">
+                        <span className="flex-1">{l.title}</span>
+                        <LessonFile id={l.id} token={token} edit />
+                        <button type="button" className="btn btn-danger !px-3" aria-label={t('Supprimer')} title={t('Supprimer')} onClick={() => confirm(t('Supprimer') + ' ?') && run(async () => { await api(`/courses/${plan.id}/lessons/${l.id}`, 'DELETE'); await showPlan(plan.id, plan.title); })}><Trash2 size={17} /></button>
+                      </div>
+                    )) : empty}
+                  </div>
+                  <form key={plan.id} className="space-y-2.5 border-t border-[#E4E9E7] pt-3 dark:border-white/[0.08]" onSubmit={addLesson}>
+                    <input name="title" required minLength={2} maxLength={120} placeholder={t('Titre de la leçon')} />
+                    <div className="grid grid-cols-2 gap-2.5">
+                    <label className="pdf-pick" title="PDF" aria-label="PDF">
+                      <input name="pdf" type="file" accept="application/pdf" className="sr-only" onChange={e => { const l = e.currentTarget.parentElement!; l.classList.toggle('has-file', !!e.currentTarget.files?.length); l.title = e.currentTarget.files?.[0]?.name ?? 'PDF'; }} />
+                      <FileUp size={22} className="pdf-empty" aria-hidden="true" /><FileCheck size={22} className="pdf-full" aria-hidden="true" />
+                    </label>
+                    <button type="submit" className="btn btn-ok w-full">{t('Ajouter')}</button>
                     </div>
-                  )) : empty}
-                </div>
-                <form
-                  key={plan.id}
-                  className="space-y-2.5 border-t border-[#F0E4EA] pt-3 dark:border-white/[0.08]"
-                  onSubmit={e => { const el = e.currentTarget, b = form(e); run(async () => { await api(`/courses/${plan.id}/lessons`, 'POST', b); el.reset(); await showPlan(plan.id, plan.title); }); }}
-                >
-                  <input name="module" required minLength={2} maxLength={100} placeholder={t('Module')} />
-                  <input name="title" required minLength={2} maxLength={120} placeholder={t('Titre de la leçon')} />
-                  <Btn type="submit" tone="ok">{t('Ajouter')}</Btn>
-                </form>
-              </div>
+                  </form>
+                </section>
+              </div>, document.body)
             )}
 
             {staff && courseModal && (
-              <div className="azule-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setCourseModal(false); }}>
+              createPortal(<div className="azule-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setCourseModal(false); }}>
                 <section role="dialog" aria-modal="true" aria-labelledby="course-modal-title" className="azule-modal card w-full max-w-xl space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#9A6078]">AZULE · FORMATION</p>
+                      <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#5C756D]">AZULE · FORMATION</p>
                       <h3 id="course-modal-title" className="font-editorial text-2xl font-semibold">{t('Nouveau cours')}</h3>
                       <p className="muted mt-1 text-sm">Ajoutez les informations essentielles et choisissez le formateur.</p>
                     </div>
@@ -513,11 +549,11 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                       <label className="block space-y-1 text-sm font-medium"><span>{t('Durée (heures)')}</span><input name="durationH" type="number" min={1} placeholder="20" required /></label>
                       {admin && <label className="block space-y-1 text-sm font-medium"><span>Formateur responsable</span><select name="instructorId" required defaultValue=""><option value="" disabled>{t('Choisir un formateur')}</option>{(instructors.length ? instructors : users.filter(u => u.role === 'INSTRUCTOR')).map(u => <option key={u.id} value={u.id}>{u.name} {u.email ? `(${u.email})` : ''}</option>)}</select></label>}
                     </div>
-                    <label className="flex items-center gap-2 rounded-xl bg-[#FCFAFB] p-3 text-sm dark:bg-white/[0.04]"><input name="mentoring" type="checkbox" className="size-4 accent-[#570D2B]" /><span>Inclure un accompagnement / mentorat</span></label>
-                    <div className="flex justify-end gap-2 border-t border-[#F0E4EA] pt-3 dark:border-white/10"><Btn tone="gray" onClick={() => setCourseModal(false)}>{t('Annuler')}</Btn><Btn type="submit">{t('Créer le cours')}</Btn></div>
+                    <label className="flex items-center gap-2 rounded-xl bg-[#FAF8F5] p-3 text-sm dark:bg-white/[0.04]"><input name="mentoring" type="checkbox" className="size-4 accent-[#590D2B]" /><span>Inclure un accompagnement / mentorat</span></label>
+                    <div className="flex justify-end gap-2 border-t border-[#E4E9E7] pt-3 dark:border-white/10"><Btn tone="gray" onClick={() => setCourseModal(false)}>{t('Annuler')}</Btn><Btn type="submit">{t('Créer le cours')}</Btn></div>
                   </form>
                 </section>
-              </div>
+              </div>, document.body)
             )}
           </div>
         )}
@@ -525,20 +561,20 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
         {(page === 'Devoirs' || page === 'Tests') && (
           <div className="space-y-4">
             <h2 className="font-editorial text-[22px] font-semibold">{t(page)}</h2>
-            {works.filter(w => w.kind === (page === 'Tests' ? 'TEST' : 'TASK')).map(w => (
+            {works.map(w => (
               <div className="card space-y-3" key={w.id}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-[17px] font-semibold text-[#241F25] dark:text-[#F6F1F4]">{w.title}</h3>
+                    <h3 className="text-[17px] font-semibold text-[#292329] dark:text-[#F6F1F4]">{w.title}</h3>
                     <p className="muted text-[14.5px]">{w.course} · {w.due}</p>
                   </div>
-                  <span className="badge bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+                  <span className="badge bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
                     {String(w.due).slice(0, 10)}
                   </span>
                 </div>
                 {w.instructions && <p className="text-[15px] leading-relaxed">{w.instructions}</p>}
                 {!staff && (w.grade != null ? (
-                  <p className="rounded-xl bg-[#FCFAFB] px-3.5 py-2.5 text-[15px] dark:bg-white/[0.04]">
+                  <p className="rounded-xl bg-[#FAF8F5] px-3.5 py-2.5 text-[15px] dark:bg-white/[0.04]">
                     <b>{t('Note')} :</b> {w.grade}/20 {w.feedback ? `— ${w.feedback}` : ''}
                   </p>
                 ) : (
@@ -547,10 +583,15 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                     <Btn type="submit">{t('Rendre')}</Btn>
                   </form>
                 ))}
+                {!staff && <div className="flex flex-wrap items-center gap-3">
+                  {w.grade == null && <PdfUpload id={w.id} token={token} done={() => run(load)} />}
+                  {w.answer && <PdfDownload id={w.id} student={user.id} token={token} />}
+                </div>}
                 {staff && <Btn tone="soft" onClick={() => run(async () => setSubs({ id: w.id, rows: await api(`/assignments/${w.id}/submissions`) }))}>{t('Voir les rendus')}</Btn>}
                 {subs?.id === w.id && (subs!.rows.length ? subs!.rows.map(s => (
-                  <form key={s.studentId} className="space-y-2.5 border-t border-[#F0E4EA] pt-3 dark:border-white/[0.08]" onSubmit={submit(`/assignments/${w.id}/grade/${s.studentId}`, 'PUT')}>
+                  <form key={s.studentId} className="space-y-2.5 border-t border-[#E4E9E7] pt-3 dark:border-white/[0.08]" onSubmit={submit(`/assignments/${w.id}/grade/${s.studentId}`, 'PUT')}>
                     <p className="text-[15px]"><b>{s.student}</b> : {s.answer}</p>
+                    {page === 'Devoirs' && <PdfDownload id={w.id} student={s.studentId} token={token} />}
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <input name="grade" type="number" min={0} max={20} step="0.25" required defaultValue={s.grade ?? ''} placeholder={t('Note')} />
                       <input name="feedback" defaultValue={s.feedback ?? ''} placeholder={t('Commentaire')} />
@@ -560,7 +601,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                 )) : empty)}
               </div>
             ))}
-            {!works.some(w => w.kind === (page === 'Tests' ? 'TEST' : 'TASK')) && <div className="card">{empty}</div>}
+            {!works.length && <div className="card">{empty}</div>}
             {staff && (
               <form className="card max-w-md space-y-3" onSubmit={submit('/assignments', 'POST')}>
                 <h3 className="font-editorial text-[20px] font-semibold">{t('Ajouter')}</h3>
@@ -580,7 +621,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
         {page === 'Certificats' && (
           <div className="space-y-5">
             <div className="flex items-center gap-2.5">
-              <span className="grid size-9 place-items-center rounded-xl bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+              <span className="grid size-9 place-items-center rounded-xl bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
                 <Award size={19} />
               </span>
               <h2 className="font-editorial text-[22px] font-semibold">{t('Certificats')}</h2>
@@ -594,7 +635,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                   <div className="card flex flex-col justify-between gap-4" key={c.regId}>
                     <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="badge bg-[#F2EBDD] text-[#3F0820] dark:bg-[#332B23] dark:text-[#EEE5D4]">
+                        <span className="badge bg-[#F1EDE6] text-[#430A20] dark:bg-[#332B23] dark:text-[#EEE5D4]">
                           {c.certStatus === 'ISSUED'
                             ? t('Certificat délivré')
                             : c.certStatus === 'REVOKED'
@@ -604,7 +645,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                                 : t('Conditions non satisfaites')}
                         </span>
                         {c.certNumber && (
-                          <span className="font-mono text-[13.5px] font-semibold text-[#570D2B] dark:text-[#E8B4CB]">
+                          <span className="font-mono text-[13.5px] font-semibold text-[#590D2B] dark:text-[#B5CCC5]">
                             {c.certNumber}
                           </span>
                         )}
@@ -625,14 +666,14 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 border-t border-[#F0E4EA] pt-3 dark:border-white/[0.08]">
+                    <div className="flex flex-wrap gap-2 border-t border-[#E4E9E7] pt-3 dark:border-white/[0.08]">
                       {c.certStatus === 'ISSUED' && (
                         <Btn onClick={() => certificate(c.regId)}>
                           <Download size={16} />
                           {t('Télécharger le PDF')}
                         </Btn>
                       )}
-                      {staff && c.certStatus !== 'ISSUED' && c.eligible && (
+                      {instructor && c.certStatus !== 'ISSUED' && c.eligible && (
                         <Btn tone="ok" onClick={() => act(`/certificates/${c.regId}/validate`, 'POST')}>
                           <CheckCircle2 size={16} />
                           {t(c.requested ? 'Délivrer le certificat' : 'Valider l’éligibilité')}
@@ -653,12 +694,12 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
         {page === 'Événements' && (
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
-              <span className="grid size-9 place-items-center rounded-xl bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+              <span className="grid size-9 place-items-center rounded-xl bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
                 <Calendar size={19} />
               </span>
               <h2 className="font-editorial text-[22px] font-semibold">{t('Événements')}</h2>
             </div>
-            {admin && <form className="card grid gap-3 sm:grid-cols-4" onSubmit={submit('/events', 'POST')}>
+            {instructor && <form className="card grid gap-3 sm:grid-cols-4" onSubmit={submit('/events', 'POST')}>
               <input name="title" required minLength={2} aria-label={t('Titre')} placeholder={t('Titre')} />
               <input name="date" type="date" required aria-label="Date" />
               <input name="place" aria-label={t('Lieu')} placeholder={t('Lieu')} />
@@ -666,7 +707,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
             </form>}
             {events.length ? events.map(v => (
               <div className="card flex flex-wrap items-center gap-3" key={v.id}>
-                <span className="rounded-xl bg-[#F6E8EF] px-3 py-1.5 text-[13.5px] font-semibold text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+                <span className="rounded-xl bg-[#E8EFEC] px-3 py-1.5 text-[13.5px] font-semibold text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
                   {v.date}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -676,7 +717,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
               </div>
             )) : (
               <div className="card flex flex-col items-center justify-center gap-2 py-8 text-center">
-                <span className="grid size-11 place-items-center rounded-full bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+                <span className="grid size-11 place-items-center rounded-full bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
                   <Calendar size={20} />
                 </span>
                 <p className="muted text-[15px]">{t('Aucun élément disponible')}</p>
@@ -685,30 +726,45 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
           </div>
         )}
 
-        {page === 'Historique' && (
-          <div className="space-y-4">
-            <h2 className="font-editorial text-[22px] font-semibold">{t('Historique')}</h2>
-            {mine.length ? mine.map(r => (
-              <div className="card flex flex-wrap items-center gap-3" key={r.id}>
-                <span className="flex-1 text-[15px]">
-                  <b>{r.title}</b>
-                </span>
-                <span className="badge bg-[#F2EBDD] text-[#3F0820] dark:bg-[#332B23] dark:text-[#EEE5D4]">
-                  {statusLabel(r.regStatus)}
-                </span>
-                {['PENDING', 'CONFIRMED'].includes(r.regStatus) && (
-                  <Btn tone="gray" onClick={() => act(`/registrations/${r.regId}/cancel`, 'PUT')}>{t('Annuler')}</Btn>
-                )}
-              </div>
-            )) : <div className="card">{empty}</div>}
-          </div>
-        )}
+        {profile && (() => {
+          const rows = students.filter(x => x.name === profile.student);
+          const info = rows.find(x => x.regId === profile.id) ?? rows[0];
+          const mineRows = rows.filter(x => x.email === info?.email);
+          const decide = (action: string) => { setProfile(null); act(`/registrations/${profile.id}/${action}`, 'PUT'); };
+          return (
+            <div className="azule-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setProfile(null); }}>
+              <section role="dialog" aria-modal="true" className="azule-modal card w-full max-w-md space-y-4 text-center">
+                <div className="flex justify-end"><button type="button" className="icon-btn" aria-label={t('Annuler')} onClick={() => setProfile(null)}>×</button></div>
+                <div className="settings-avatar mx-auto">{profile.photo ? <img src={profile.photo} alt="" /> : String(profile.student).charAt(0).toUpperCase()}</div>
+                <div>
+                  <h3 className="font-editorial text-[24px] font-semibold">{profile.student}</h3>
+                  <p className="muted">{info?.email}</p>
+                </div>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {mineRows.map(x => <span key={x.regId} className="badge bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">{x.course} · {statusLabel(x.regStatus)}</span>)}
+                </div>
+                <dl className="space-y-2 text-start">
+                  {([['Établissement et filière', 'school'], ['Niveau d’études', 'studyLevel'], ['Présentation', 'bio']] as const).map(([label, key]) => (
+                    <div key={key} className="rounded-xl bg-[#FAF8F5] px-3.5 py-2.5 dark:bg-white/[0.04]">
+                      <dt className="muted text-sm">{t(label)}</dt>
+                      <dd className="whitespace-pre-wrap break-words">{profile.details ? profile.details[key] || t('Non renseigné') : '…'}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Btn tone="ok" onClick={() => decide('approve')}>{t('Approuver')}</Btn>
+                  <Btn tone="danger" onClick={() => decide('reject')}>{t('Refuser')}</Btn>
+                </div>
+              </section>
+            </div>
+          );
+        })()}
 
         {page === 'Notifications' && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <span className="grid size-9 place-items-center rounded-xl bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+                <span className="grid size-9 place-items-center rounded-xl bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
                   <Bell size={19} />
                 </span>
                 <h2 className="font-editorial text-[22px] font-semibold">{t('Notifications')}</h2>
@@ -725,25 +781,22 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                   {[...notes].reverse().map(n => (
                     <div
                       key={n.id}
-                      role="button" tabIndex={0}
-                      onClick={() => openNote(n)} onKeyDown={e => e.key === 'Enter' && openNote(n)}
-                      className={`card flex w-full cursor-pointer items-center gap-3 py-3.5 transition-transform hover:scale-[1.01] ${
+                      className={`card flex w-full items-center gap-3 py-3.5 ${
                         n.read
                           ? 'opacity-70'
-                          : 'border-[#570D2B]/25 bg-white font-medium dark:border-[#D98CB0]/25'
+                          : 'border-[#590D2B]/25 bg-white font-medium dark:border-[#8FAAA1]/25'
                       }`}
                     >
                       <span
                         className={`size-2.5 shrink-0 rounded-full ${
-                          n.read ? 'bg-[#E6E0DB] dark:bg-white/20' : 'bg-[#570D2B] dark:bg-[#E8B4CB]'
+                          n.read ? 'bg-[#E6E0DB] dark:bg-white/20' : 'bg-[#590D2B] dark:bg-[#B5CCC5]'
                         }`}
                       />
-                      <Bell size={17} className="shrink-0 text-[#570D2B] dark:text-[#E8B4CB]" />
+                      <Bell size={17} className="shrink-0 text-[#590D2B] dark:text-[#B5CCC5]" />
                       <span className="flex-1 text-[15px]">{n.message}</span>
-                      <span className="badge bg-[#FCFAFB] text-[#665E68] dark:bg-white/[0.07] dark:text-[#BDB3BC]">
+                      <span className="badge bg-[#FAF8F5] text-[#746B70] dark:bg-white/[0.07] dark:text-[#BDB3BC]">
                         {t(n.read ? 'Lu' : 'Non lu')}
                       </span>
-                      <ChevronRight size={18} className="shrink-0 rtl:rotate-180" aria-hidden="true" />
                     </div>
                   ))}
                 </AnimatedList>
@@ -764,11 +817,11 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                       <p className="muted text-[14.5px]">{s.email}</p>
                       {s.course ? (
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <span className="badge bg-[#E8EEE4] text-[#43563D] dark:bg-[#293629] dark:text-[#C8D2C1]">{s.course}</span>
-                          <span className="badge bg-[#F2EBDD] text-[#3F0820] dark:bg-[#332B23] dark:text-[#EEE5D4]">{statusLabel(s.regStatus)}</span>
+                          <span className="badge bg-[#E8EFEC] text-[#3F554E] dark:bg-[#24312D] dark:text-[#B5CCC5]">{s.course}</span>
+                          <span className="badge bg-[#F1EDE6] text-[#430A20] dark:bg-[#332B23] dark:text-[#EEE5D4]">{statusLabel(s.regStatus)}</span>
                         </div>
                       ) : (
-                        <span className="badge bg-[#E8EEE4] text-[#43563D] dark:bg-[#293629] dark:text-[#C8D2C1]">{s.courses} {t('Cours')}</span>
+                        <span className="badge bg-[#E8EFEC] text-[#3F554E] dark:bg-[#24312D] dark:text-[#B5CCC5]">{s.courses} {t('Cours')}</span>
                       )}
                     </div>
                   </div>
@@ -785,7 +838,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                 <h2 className="font-editorial text-[22px] font-semibold">{t('Utilisateurs')}</h2>
                 <p className="muted mt-1 text-sm">Gérez les étudiants et les formateurs depuis un seul espace.</p>
               </div>
-              <span className="badge bg-[#E8EEE4] text-[#43563D] dark:bg-[#293629] dark:text-[#C8D2C1]">{users.length} {t('Utilisateurs')}</span>
+              <span className="badge bg-[#E8EFEC] text-[#3F554E] dark:bg-[#24312D] dark:text-[#B5CCC5]">{users.length} {t('Utilisateurs')}</span>
             </div>
             <div className="user-filter-bar flex flex-wrap items-center gap-2" role="tablist" aria-label="Filtrer les utilisateurs">
               {([
@@ -815,12 +868,12 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                           <span className={`badge mt-2 ${u.role === 'INSTRUCTOR' ? 'user-role-instructor' : 'user-role-student'}`}>{t(roles[u.role])}</span>
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DCE5D7] pt-3 dark:border-white/[0.08]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D8E4E0] pt-3 dark:border-white/[0.08]">
                         <label className="flex items-center gap-2 text-xs font-medium text-[#625A5E] dark:text-[#C8C0C5]">
                           <span>{t('Rôle')}</span>
                           <select aria-label={t('Rôle')} value={u.role}
                             onChange={e => act(`/accounts/${u.id}/role`, 'PUT', { role: e.target.value })}
-                            className="!w-auto min-w-[130px] !rounded-lg !border-[#DCE5D7] !bg-white !py-1.5 !text-sm">
+                            className="!w-auto min-w-[130px] !rounded-lg !border-[#D8E4E0] !bg-white !py-1.5 !text-sm">
                             <option value="STUDENT">{t('Étudiant')}</option>
                             <option value="INSTRUCTOR">{t('Formateur')}</option>
                             <option value="ADMIN">{t('Admin')}</option>
@@ -858,7 +911,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                       if (!file) return;
                       if (file.size > 2 * 1024 * 1024) { setError('La photo doit faire moins de 2 Mo.'); e.target.value = ''; return; }
                       const reader = new FileReader();
-                      reader.onload = () => { const value = String(reader.result); setProfilePhoto(value); localStorage.setItem(`azule-avatar-${user.id}`, value); setInfo(t('Photo de profil mise à jour')); };
+                      reader.onload = () => { const value = String(reader.result); setProfilePhoto(value); localStorage.setItem(`azule-avatar-${user.id}`, value); setInfo(t('Photo de profil mise à jour')); if (user.role === 'STUDENT') run(async () => { await api('/me/photo', 'PUT', { photo: await shrink(value) }); setInfo(t('Photo de profil mise à jour')); }); };
                       reader.readAsDataURL(file);
                     }} />
                   </label>
@@ -869,6 +922,16 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                   <div><Btn type="submit">{t('Enregistrer le profil')}</Btn></div>
                 </form>
               </div>
+              {user.role === 'STUDENT' && myProfile && <>
+                <div className="settings-divider" />
+                <form className="settings-section settings-form" onSubmit={e => { const b = form(e); run(async () => { await api('/me/profile', 'PUT', b); setMyProfile(b); setInfo(t('Profil mis à jour')); }); }}>
+                  <div className="settings-section-heading"><div><h3>{t('Mon parcours')}</h3><p>{t('Visible par le formateur quand vous vous inscrivez.')}</p></div></div>
+                  <label className="settings-field"><span>{t('Établissement et filière')}</span><input name="school" maxLength={120} defaultValue={myProfile.school ?? ''} /></label>
+                  <label className="settings-field"><span>{t('Niveau d’études')}</span><input name="studyLevel" maxLength={60} defaultValue={myProfile.studyLevel ?? ''} /></label>
+                  <label className="settings-field"><span>{t('Présentation')}</span><textarea name="bio" rows={3} maxLength={500} defaultValue={myProfile.bio ?? ''} /></label>
+                  <div><Btn type="submit">{t('Enregistrer')}</Btn></div>
+                </form>
+              </>}
               <div className="settings-divider" />
               <form className="settings-section settings-form" onSubmit={e => { const b = form(e), el = e.currentTarget; if (b.next !== b.confirm) { setError(t('Les mots de passe ne correspondent pas')); return; } run(async () => { await api('/me/password', 'PUT', { current: b.current, next: b.next }); el.reset(); setInfo(t('Mot de passe modifié')); }); }}>
                 <div className="settings-section-heading">
@@ -884,6 +947,29 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                 </div>
                 <div><Btn type="submit">{t('Enregistrer')}</Btn></div>
               </form>
+            </div>
+
+            <div className="settings-surface">
+              <div className="settings-section settings-form">
+                <div className="settings-section-heading"><div><h3>{t('Arrière-plan')}</h3><p>{t('Choisissez une image de fond.')}</p></div></div>
+                <div className="flex flex-wrap gap-3">
+                  <label className="btn-soft cursor-pointer">{t('Choisir une image')}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={e => {
+                    const input = e.target, file = input.files?.[0], key = `azule-bg-${user.id}`;
+                    if (!file) return;
+                    run(async () => {
+                      try {
+                        const img = await createImageBitmap(file), k = Math.min(1, 1920 / img.width), c = document.createElement('canvas');
+                        c.width = img.width * k; c.height = img.height * k;
+                        c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+                        localStorage.setItem(key, c.toDataURL('image/jpeg', 0.82));
+                        setInfo(t('Arrière-plan modifié'));
+                      } catch { throw new Error(t('Image illisible ou trop lourde.')); }
+                      finally { input.value = ''; }
+                    });
+                  }} /></label>
+                  <Btn onClick={() => { localStorage.removeItem(`azule-bg-${user.id}`); setInfo(t('Arrière-plan par défaut rétabli')); }}>{t('Image par défaut')}</Btn>
+                </div>
+              </div>
             </div>
 
             {admin && (
@@ -911,7 +997,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                     </label>
                   </div>
                   <label className="flex items-center gap-2.5 text-[15px]">
-                    <input name="requireValidation" type="checkbox" defaultChecked={certRules.requireValidation} className="size-4 accent-[#570D2B]" />
+                    <input name="requireValidation" type="checkbox" defaultChecked={certRules.requireValidation} className="size-4 accent-[#590D2B]" />
                     <span>{t('Validation par le formateur requise')}</span>
                   </label>
                   <Btn type="submit">{t('Enregistrer')}</Btn>
@@ -921,10 +1007,10 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                   <h3 className="font-editorial text-[20px] font-semibold">{t('Supervision des certificats')}</h3>
                   <div className="space-y-2.5">
                       {certs.map(c => (
-                        <div key={c.regId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F0E4EA] bg-[#FCFAFB]/70 px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.02]">
+                        <div key={c.regId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E9E7] bg-[#FAF8F5]/70 px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.02]">
                           <div className="min-w-[220px] flex-1 space-y-0.5">
                             <p className="text-[15px] font-semibold">
-                              {c.student} · <span className="text-[#570D2B] dark:text-[#E8B4CB]">{c.course}</span>
+                              {c.student} · <span className="text-[#590D2B] dark:text-[#B5CCC5]">{c.course}</span>
                             </p>
                             <p className="muted text-[14px]">
                               {t('Formateur')} : {c.instructor} · {c.lessonPct}%
@@ -933,7 +1019,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="badge bg-[#F2EBDD] text-[#3F0820] dark:bg-[#332B23] dark:text-[#EEE5D4]">
+                            <span className="badge bg-[#F1EDE6] text-[#430A20] dark:bg-[#332B23] dark:text-[#EEE5D4]">
                               {c.certStatus === 'ISSUED'
                                 ? t('Certificat délivré')
                                 : c.certStatus === 'REVOKED'
@@ -951,7 +1037,7 @@ function App({ account, accounts, langs, dark, toggleDark, switchTo, add, logout
                             {c.certStatus === 'REVOKED' && (
                               <Btn tone="ok" onClick={() => act(`/certificates/${c.certId}/status`, 'PUT', { status: 'ISSUED' })}>{t('Rétablir')}</Btn>
                             )}
-                            {!c.certStatus && c.eligible && (
+                            {instructor && !c.certStatus && c.eligible && (
                               <Btn tone="ok" onClick={() => act(`/certificates/${c.regId}/validate`, 'POST')}>{t('Valider l’éligibilité')}</Btn>
                             )}
                           </div>

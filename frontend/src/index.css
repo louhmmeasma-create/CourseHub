@@ -310,6 +310,3 @@ main .muted, main .font-editorial, main .recharts-wrapper text, main .recharts-l
 
 .pdf-pick .pdf-full, .pdf-pick.has-file .pdf-empty { display: none; }
 .pdf-pick.has-file .pdf-full { display: block; }
-
-/* Les noms (bulles) de la barre reduite passent au-dessus des cartes */
-@media (min-width: 768px) { .azule-side { z-index: 30; } }

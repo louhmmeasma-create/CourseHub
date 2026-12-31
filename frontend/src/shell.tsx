@@ -19,6 +19,7 @@ import {
   Search,
   Menu,
   ChevronDown,
+  Library,
   PanelLeftClose,
   PanelLeftOpen,
   CheckCircle2,
@@ -59,7 +60,7 @@ export function LangMenu({ code, onChange }: { code: Lang; onChange: (l: Lang) =
           <button
             key={id}
             type="button"
-            className={`pop-item ${id === code ? 'bg-[#F6E8EF]/70 font-semibold text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]' : ''}`}
+            className={`pop-item ${id === code ? 'bg-[#E8EFEC]/70 font-semibold text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]' : ''}`}
             onClick={(e) => {
               e.currentTarget.closest('details')!.open = false;
               onChange(id);
@@ -91,7 +92,6 @@ export function menuForRole(role: string): [string, typeof Bell][] {
       ['Tableau de bord', LayoutDashboard],
       ['Cours', BookOpen],
       ['Utilisateurs', UserCog],
-      ['Événements', CalendarDays],
       ['Notifications', Bell],
       ['Paramètres', Settings],
     ];
@@ -102,9 +102,10 @@ export function menuForRole(role: string): [string, typeof Bell][] {
       ['Mes cours', BookOpen],
       ['Étudiants', Users],
       ['Devoirs', ClipboardList],
-      ['Tests', BrainCircuit],
+      ['Tests', CheckCircle2],
       ['Messages', MessageCircle],
       ['Certificats', Award],
+      ['Événements', CalendarDays],
       ['Notifications', Bell],
       ['Paramètres', Settings],
     ];
@@ -112,12 +113,12 @@ export function menuForRole(role: string): [string, typeof Bell][] {
   return [
     ['Tableau de bord', LayoutDashboard],
     ['Mes cours', BookOpen],
+    ['Catalogue', Library],
     ['Devoirs', ClipboardList],
-    ['Tests', BrainCircuit],
+    ['Tests', CheckCircle2],
     ['Messages', MessageCircle],
     ['Certificats', Award],
     ['Événements', CalendarDays],
-    ['Historique', History],
     ['Notifications', Bell],
     ['Paramètres', Settings],
   ];
@@ -339,7 +340,7 @@ export function Header(p: {
       </button>
 
       <div className="me-auto min-w-[210px]">
-        <h1 className="font-editorial text-[24px] font-semibold tracking-tight text-[#241F25] sm:text-[28px] dark:text-[#F6F1F4]">
+        <h1 className="font-editorial text-[24px] font-semibold tracking-tight text-[#292329] sm:text-[28px] dark:text-[#F6F1F4]">
           {t('Bonjour')}, {p.user.name.split(' ')[0]} !
         </h1>
         <p className="muted mt-0.5 text-[15px]">{t('Heureux de vous revoir sur Azule.')}</p>
@@ -385,7 +386,7 @@ export function Header(p: {
         >
           <Bell size={18} className="text-[#4A434B] dark:text-[#D5CCD4]" />
           {p.unread > 0 && (
-            <span className="absolute -end-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#570D2B] px-1 text-[11px] font-bold text-white ring-2 ring-[#FCFAFB] dark:bg-[#D98CB0] dark:text-[#1C171C] dark:ring-[#151115]">
+            <span className="absolute -end-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#590D2B] px-1 text-[11px] font-bold text-white ring-2 ring-[#FAF8F5] dark:bg-[#8FAAA1] dark:text-[#1C171C] dark:ring-[#151115]">
               {p.unread}
             </span>
           )}
@@ -393,10 +394,10 @@ export function Header(p: {
 
         <details className="relative">
           <summary
-            className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-[#E6E0DB] bg-white px-2 py-1 shadow-[0_1px_4px_rgba(36,31,37,0.03)] transition hover:bg-[#FCFAFB] dark:border-white/12 dark:bg-[#1E191E] dark:hover:bg-white/[0.07]"
+            className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-[#E6E0DB] bg-white px-2 py-1 shadow-[0_1px_4px_rgba(36,31,37,0.03)] transition hover:bg-[#FAF8F5] dark:border-white/12 dark:bg-[#1E191E] dark:hover:bg-white/[0.07]"
             aria-label={t('Compte')}
           >
-            <span className="grid size-7 place-items-center rounded-lg bg-[#F6E8EF] text-[13px] font-bold text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+            <span className="grid size-7 place-items-center rounded-lg bg-[#E8EFEC] text-[13px] font-bold text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
               {initials(p.user.name)}
             </span>
             <ChevronDown size={15} className="muted hidden sm:block" />
@@ -407,7 +408,7 @@ export function Header(p: {
               e.currentTarget.closest('details')!.open = false;
             }}
           >
-            <div className="border-b border-[#F0E4EA] px-3 py-2 dark:border-white/10">
+            <div className="border-b border-[#E4E9E7] px-3 py-2 dark:border-white/10">
               <p className="truncate text-[15px] font-semibold">{p.user.name}</p>
               <p className="muted text-[13.5px]">{p.user.role}</p>
             </div>
@@ -421,7 +422,7 @@ export function Header(p: {
                     className="pop-item"
                     onClick={() => p.switchTo(a.user.id)}
                   >
-                    <span className="grid size-6 place-items-center rounded-md bg-[#F2EBDD] text-[11px] font-bold text-[#3F0820]">
+                    <span className="grid size-6 place-items-center rounded-md bg-[#F1EDE6] text-[11px] font-bold text-[#430A20]">
                       {initials(a.user.name)}
                     </span>
                     <span className="truncate">{a.user.name}</span>
@@ -432,11 +433,11 @@ export function Header(p: {
                 {t('Paramètres')}
               </button>
               <button type="button" className="pop-item" onClick={p.add}>
-                <span className="text-base leading-none text-[#570D2B] dark:text-[#E8B4CB]">+</span>
+                <span className="text-base leading-none text-[#590D2B] dark:text-[#B5CCC5]">+</span>
                 {t('Ajouter un compte')}
               </button>
             </div>
-            <div className="border-t border-[#F0E4EA] pt-1 dark:border-white/10">
+            <div className="border-t border-[#E4E9E7] pt-1 dark:border-white/10">
               <button
                 type="button"
                 className="pop-item text-[#8E233F] hover:bg-[#FBE6EB]/70 hover:text-[#8E233F] dark:text-[#F4A7B9]"
@@ -474,12 +475,12 @@ const Box = ({
     <div className="flex items-start justify-between gap-3">
       <div className="flex items-center gap-3">
         {icon && (
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
             {icon}
           </span>
         )}
         <div>
-          <h2 className="font-editorial text-[20px] font-semibold leading-snug tracking-tight text-[#241F25] dark:text-[#F6F1F4]">
+          <h2 className="font-editorial text-[20px] font-semibold leading-snug tracking-tight text-[#292329] dark:text-[#F6F1F4]">
             {t(title)}
           </h2>
           {subtitle && <p className="muted mt-0.5 text-[14px]">{t(subtitle)}</p>}
@@ -503,7 +504,7 @@ const Box = ({
 const EmptyBox = ({ icon }: { icon?: ReactNode }) => (
   <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#E6E0DB] px-4 py-7 text-center dark:border-white/12">
     {icon && (
-      <span className="grid size-10 place-items-center rounded-full bg-[#F6E8EF] text-[#570D2B] dark:bg-[#381E2C] dark:text-[#E8B4CB]">
+      <span className="grid size-10 place-items-center rounded-full bg-[#E8EFEC] text-[#590D2B] dark:bg-[#24312D] dark:text-[#B5CCC5]">
         {icon}
       </span>
     )}
@@ -595,7 +596,7 @@ export function Dashboard({
           >
             <div>
               <p className="muted text-sm font-medium">{t(label)}</p>
-              <p className="font-editorial mt-2 text-[32px] font-bold leading-none text-[#241F25] dark:text-[#F6F1F4]">
+              <p className="font-editorial mt-2 text-[32px] font-bold leading-none text-[#292329] dark:text-[#F6F1F4]">
                 {value}
               </p>
             </div>
@@ -628,9 +629,9 @@ export function Dashboard({
         </Box>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EEDDE5] bg-gradient-to-r from-white to-[#FBF3F6] px-5 py-4 dark:border-white/10 dark:from-[#211921] dark:to-[#2B1B25]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DDE7E4] bg-gradient-to-r from-white to-[#F1F5F3] px-5 py-4 dark:border-white/10 dark:from-[#211921] dark:to-[#2B1B25]">
         <div>
-          <p className="font-semibold text-[#3F0820] dark:text-[#F6DCE7]">
+          <p className="font-semibold text-[#430A20] dark:text-[#E8EFEC]">
             {admin ? 'Gérez votre plateforme simplement' : role === 'INSTRUCTOR' ? 'Pilotez vos formations' : 'Continuez votre apprentissage'}
           </p>
           <p className="muted mt-0.5 text-sm">

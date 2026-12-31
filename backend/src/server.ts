@@ -238,9 +238,6 @@ app.get('/api/certificates/:regId/download', auth(), h(async (req, res) => {
 
 app.get('/api/notifications', auth(), h(async (_q, res) => res.json(await db.query(
   'SELECT id "id", message "message", is_read "read" FROM notifications WHERE user_id=:userId ORDER BY id DESC', { userId: res.locals.user.id }))));
-app.put('/api/notifications/:id/read', auth(), h(async (req, res) => {
-  await db.query('UPDATE notifications SET is_read=1 WHERE id=:id AND user_id=:userId', { id: Number(req.params.id), userId: res.locals.user.id }); res.json({ ok: true });
-}));
 app.put('/api/notifications/read-all', auth(), h(async (_q, res) => {
   await db.query('UPDATE notifications SET is_read=1 WHERE user_id=:userId', { userId: res.locals.user.id }); res.json({ ok: true });
 }));
