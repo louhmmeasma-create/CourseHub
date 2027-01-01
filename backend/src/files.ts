@@ -64,7 +64,12 @@ export function files(auth: Guard) {
     res.attachment(file.name).type('application/pdf').send(file.data);
   }));
   // Photo de profil de l'étudiant, visible par le formateur du cours demandé
-  r.put('/me/photo', auth('STUDENT'), h(async (q, res) => {
+  r.get('/me/photo', auth(), h(async (_q, res) => {
+    const row = await db.tx(async c => (await c.execute<any>('SELECT photo "photo" FROM users WHERE id=:me', { me: res.locals.user.id },
+      { fetchInfo: { photo: { type: oracledb.STRING } } })).rows?.[0]);
+    res.json({ photo: row?.photo ?? '' });
+  }));
+  r.put('/me/photo', auth(), h(async (q, res) => {
     const photo = String(q.body?.photo ?? '');
     if (photo.length > 90000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo)) throw new Error('Image invalide');
     await db.query('UPDATE users SET photo=:photo WHERE id=:me', { photo, me: res.locals.user.id });
@@ -76,6 +81,32 @@ export function files(auth: Guard) {
       { fetchInfo: { photo: { type: oracledb.STRING } } })).rows?.[0]);
     if (!row) return res.status(403).json({ error: 'Accès refusé' });
     res.json({ photo: row.photo });
+  }));
+  // Sujet PDF d'un devoir : déposé par le formateur, lu par les inscrits
+  const subject = async (id: number, user: { id: number; role: string }) => {
+    const [a] = await db.query<any>(`SELECT c.instructor_id "i",
+      (SELECT COUNT(*) FROM registrations g WHERE g.course_id=c.id AND g.student_id=:me AND g.status IN('CONFIRMED','COMPLETED')) "n"
+      FROM assignments a JOIN courses c ON c.id=a.course_id WHERE a.id=:id`, { id, me: user.id });
+    return { owner: !!a && user.role === 'INSTRUCTOR' && a.i === user.id, read: !!a && (user.role === 'ADMIN' || a.i === user.id || a.n > 0) };
+  };
+  r.put('/assignments/:id/subject', auth('INSTRUCTOR'), express.raw({ type: 'application/pdf', limit: '5mb' }), h(async (q, res) => {
+    const id = Number(q.params.id);
+    if (!(await subject(id, res.locals.user)).owner) return res.status(403).json({ error: 'Accès refusé' });
+    if (!Buffer.isBuffer(q.body) || q.body.subarray(0, 5).toString() !== '%PDF-') throw new Error('Fichier PDF invalide');
+    const name = (String(q.query.name ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '_').slice(-150)) || 'sujet.pdf';
+    await db.tx(async c => {
+      await c.execute('DELETE FROM assignment_files WHERE assignment_id=:id', { id });
+      await c.execute('INSERT INTO assignment_files(assignment_id,filename,data) VALUES(:id,:name,:data)', { id, name, data: q.body });
+    });
+    res.json({ ok: true });
+  }));
+  r.get('/assignments/:id/subject', auth(), h(async (q, res) => {
+    const id = Number(q.params.id);
+    if (!(await subject(id, res.locals.user)).read) return res.status(403).json({ error: 'Accès refusé' });
+    const file = await db.tx(async c => (await c.execute<any>('SELECT filename "name", data "data" FROM assignment_files WHERE assignment_id=:id',
+      { id }, { fetchInfo: { data: { type: oracledb.BUFFER } } })).rows?.[0]);
+    if (!file) return res.status(404).json({ error: 'Aucun fichier' });
+    res.attachment(file.name).type('application/pdf').send(file.data);
   }));
   return r;
 }
